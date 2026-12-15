@@ -1,0 +1,603 @@
+
+/* =================================
+   FOUNDATION RAISER - INNER PAGES
+================================= */
+
+.site-logo {
+    width: 58px;
+    height: 58px;
+    object-fit: contain;
+}
+
+.footer-logo {
+    width: 55px;
+    height: 55px;
+    object-fit: contain;
+}
+
+.inner-page-hero {
+    background: #203A31;
+    color: #F5F3ED;
+    padding: 105px 0;
+    position: relative;
+    overflow: hidden;
+}
+
+.inner-page-hero::after {
+    content: "";
+    position: absolute;
+    width: 340px;
+    height: 340px;
+    border: 1px solid rgba(215, 198, 155, 0.3);
+    border-radius: 50%;
+    right: -100px;
+    bottom: -180px;
+}
+
+.inner-page-hero h1 {
+    font-size: clamp(2.7rem, 6vw, 4.5rem);
+    font-weight: 700;
+    line-height: 1.15;
+    margin: 20px 0;
+}
+
+.inner-page-hero h1 span {
+    color: #D7C69B;
+}
+
+.inner-page-hero p {
+    max-width: 650px;
+    font-size: 1.1rem;
+    line-height: 1.8;
+    color: rgba(245, 243, 237, 0.85);
+}
+
+.page-hero-note {
+    margin-top: 30px;
+    color: #D7C69B;
+    font-size: 0.8rem;
+    letter-spacing: 2px;
+    font-weight: 700;
+}
+
+.about-introduction {
+    background: #F5F3ED;
+}
+
+.about-highlight-card {
+    background: #203A31;
+    color: #F5F3ED;
+    padding: 45px 38px;
+    border-radius: 16px;
+    border-bottom: 5px solid #D7C69B;
+}
+
+.highlight-symbol {
+    display: block;
+    color: #D7C69B;
+    font-size: 2.5rem;
+    margin-bottom: 20px;
+}
+
+.about-highlight-card .section-tag {
+    color: #D7C69B;
+}
+
+.about-highlight-card h3 {
+    font-size: 2rem;
+    margin: 18px 0;
+}
+
+.about-highlight-card p {
+    line-height: 1.8;
+    color: rgba(245, 243, 237, 0.85);
+}
+
+.about-purpose-section {
+    background: #fff;
+}
+
+.purpose-card {
+    background: #F5F3ED;
+    border-radius: 14px;
+    padding: 40px;
+    height: 100%;
+    border-top: 4px solid #203A31;
+    position: relative;
+}
+
+.vision-purpose-card {
+    border-top-color: #D7C69B;
+}
+
+.purpose-number {
+    display: block;
+    color: #D7C69B;
+    font-size: 2.5rem;
+    font-weight: 700;
+    margin-bottom: 20px;
+}
+
+.purpose-card h3 {
+    color: #203A31;
+    font-size: 1.8rem;
+    margin: 15px 0;
+}
+
+.purpose-card p {
+    color: #626B65;
+    line-height: 1.8;
+    margin-bottom: 0;
+}
+
+.biblical-foundation-section {
+    background: #F5F3ED;
+}
+
+.scripture-reference {
+    margin: 40px auto 0;
+    max-width: 450px;
+    padding: 30px;
+    background: #203A31;
+    border-radius: 12px;
+    color: #F5F3ED;
+}
+
+.scripture-reference span {
+    color: #D7C69B;
+    font-size: 0.75rem;
+    letter-spacing: 2px;
+    font-weight: 700;
+}
+
+.scripture-reference h3 {
+    margin: 12px 0;
+    font-size: 1.8rem;
+}
+
+.scripture-reference p {
+    margin-bottom: 0;
+    color: rgba(245, 243, 237, 0.8);
+}
+
+.community-section {
+    background: #fff;
+}
+
+.community-age {
+    margin: 35px auto 0;
+    width: 145px;
+    height: 145px;
+    border: 2px solid #D7C69B;
+    border-radius: 50%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    color: #203A31;
+}
+
+.community-age span {
+    font-size: 2.5rem;
+    font-weight: 700;
+}
+
+.community-age small {
+    font-size: 0.7rem;
+    letter-spacing: 2px;
+    font-weight: 700;
+}
+
+/* RESPONSIVE DESIGN */
+
+@media (max-width: 768px) {
+
+    .inner-page-hero {
+        padding: 75px 0;
+    }
+
+    .inner-page-hero h1 {
+        font-size: 2.7rem;
+    }
+
+    .about-highlight-card,
+    .purpose-card {
+        padding: 30px 25px;
+    }
+
+    .site-logo {
+        width: 48px;
+        height: 48px;
+    }
+
+    .footer-logo {
+        width: 48px;
+        height: 48px;
+    }
+}
+
+/* =================================
+   PROGRAMS PAGE
+================================= */
+
+.programs-hero {
+    background: #203A31;
+}
+
+.program-intro {
+    background: #F5F3ED;
+}
+
+.program-intro h2,
+.program-areas h2,
+.pilot-section h2,
+.pilot-structure h2 {
+    color: #203A31;
+    font-size: clamp(2rem, 4vw, 2.8rem);
+    font-weight: 700;
+    margin-bottom: 20px;
+}
+
+.program-intro p {
+    color: #626B65;
+    line-height: 1.9;
+}
+
+.program-label {
+    color: #A88B4A;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 2px;
+    margin-bottom: 15px;
+}
+
+.program-highlight {
+    background: #203A31;
+    color: #F5F3ED;
+    padding: 45px;
+    border-radius: 16px;
+    border-bottom: 5px solid #D7C69B;
+}
+
+.program-highlight h3 {
+    font-size: 2rem;
+    margin: 20px 0;
+}
+
+.program-highlight p {
+    color: rgba(245, 243, 237, 0.85);
+}
+
+.program-symbol {
+    color: #D7C69B;
+    font-size: 2.5rem;
+}
+
+.program-areas {
+    background: #fff;
+}
+
+.program-section-description {
+    color: #626B65;
+    max-width: 650px;
+    margin: 0 auto;
+    line-height: 1.8;
+}
+
+.program-card {
+    height: 100%;
+    background: #F5F3ED;
+    padding: 30px 25px;
+    border-radius: 14px;
+    border-top: 4px solid #203A31;
+    transition: transform 0.3s ease;
+}
+
+.program-card:hover {
+    transform: translateY(-5px);
+}
+
+.program-number {
+    display: block;
+    color: #B49A60;
+    font-size: 2rem;
+    font-weight: 700;
+    margin-bottom: 25px;
+}
+
+.program-card h3 {
+    color: #203A31;
+    font-size: 1.35rem;
+    font-weight: 700;
+    margin-bottom: 15px;
+}
+
+.program-card p,
+.pilot-card p {
+    color: #626B65;
+    line-height: 1.8;
+    margin-bottom: 0;
+}
+
+.pilot-section {
+    background: #F5F3ED;
+}
+
+.pilot-card {
+    height: 100%;
+    background: #fff;
+    padding: 35px 30px;
+    border-radius: 14px;
+    border-bottom: 4px solid #D7C69B;
+}
+
+.pilot-card h3 {
+    color: #203A31;
+    font-size: 1.6rem;
+    margin-bottom: 15px;
+}
+
+.pilot-structure {
+    background: #fff;
+}
+
+.structure-card {
+    height: 100%;
+    padding: 30px 15px;
+    background: #F5F3ED;
+    border-radius: 14px;
+    border-top: 4px solid #203A31;
+}
+
+.structure-card h3 {
+    color: #203A31;
+    font-size: 3rem;
+    font-weight: 700;
+}
+
+.structure-card p {
+    color: #626B65;
+    font-weight: 600;
+    margin-bottom: 0;
+}
+
+.pilot-disclaimer {
+    color: #626B65;
+    font-size: 0.9rem;
+    line-height: 1.7;
+}
+
+.program-cta {
+    background: #203A31;
+    color: #F5F3ED;
+}
+
+.program-cta h2 {
+    font-size: clamp(2rem, 4vw, 3rem);
+    font-weight: 700;
+    margin: 15px 0;
+}
+
+.program-cta p:not(.program-label) {
+    max-width: 650px;
+    margin: 0 auto;
+    line-height: 1.8;
+    color: rgba(245, 243, 237, 0.85);
+}
+
+@media (max-width: 768px) {
+    .program-highlight {
+        padding: 30px 25px;
+    }
+
+    .program-card,
+    .pilot-card {
+        padding: 28px 23px;
+    }
+}
+
+/* =================================
+   RESOURCES PAGE
+================================= */
+
+.resources-hero {
+    background: #203A31;
+}
+
+.resource-intro {
+    background: #F5F3ED;
+}
+
+.resource-intro h2,
+.resource-library h2,
+.resource-encouragement h2 {
+    color: #203A31;
+    font-size: clamp(2rem, 4vw, 2.8rem);
+    font-weight: 700;
+    margin-bottom: 20px;
+}
+
+.resource-label {
+    color: #A88B4A;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 2px;
+    margin-bottom: 15px;
+}
+
+.resource-description {
+    color: #626B65;
+    max-width: 680px;
+    line-height: 1.8;
+    margin: 0 auto;
+}
+
+.resource-categories {
+    background: #F5F3ED;
+}
+
+.resource-card {
+    height: 100%;
+    padding: 35px;
+    background: #fff;
+    border-radius: 14px;
+    border-left: 4px solid #203A31;
+    transition: transform 0.3s ease;
+}
+
+.resource-card:hover {
+    transform: translateY(-5px);
+}
+
+.resource-number {
+    display: block;
+    font-size: 2rem;
+    font-weight: 700;
+    color: #B49A60;
+    margin-bottom: 20px;
+}
+
+.resource-category-tag {
+    color: #A88B4A;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+}
+
+.resource-card h3 {
+    color: #203A31;
+    font-size: 1.6rem;
+    font-weight: 700;
+    margin: 15px 0;
+}
+
+.resource-card p:not(.resource-category-tag) {
+    color: #626B65;
+    line-height: 1.8;
+}
+
+.resource-status {
+    display: inline-block;
+    margin-top: 15px;
+    padding: 7px 12px;
+    border-radius: 30px;
+    background: #F5F3ED;
+    color: #52665B;
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+.resource-library {
+    background: #fff;
+}
+
+.resource-library-content {
+    max-width: 750px;
+    margin: auto;
+    padding: 30px 15px;
+}
+
+.library-symbol {
+    display: block;
+    color: #B49A60;
+    font-size: 3rem;
+    margin-bottom: 15px;
+}
+
+.resource-library-content > p:not(.resource-label) {
+    color: #626B65;
+    line-height: 1.9;
+}
+
+.library-notice {
+    display: inline-block;
+    margin-top: 15px;
+    padding: 10px 18px;
+    background: #F5F3ED;
+    color: #203A31;
+    border-radius: 30px;
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.resource-encouragement {
+    background: #203A31;
+    color: #F5F3ED;
+}
+
+.resource-encouragement h2 {
+    color: #F5F3ED;
+}
+
+.resource-encouragement > .container > p:not(.resource-label) {
+    max-width: 650px;
+    margin: 0 auto;
+    line-height: 1.8;
+    color: rgba(245, 243, 237, 0.85);
+}
+
+@media (max-width: 768px) {
+    .resource-card {
+        padding: 28px 24px;
+    }
+}
+/* =================================
+   RESOURCE READING PAGE
+================================= */
+
+.reading-section {
+    background: #F5F3ED;
+}
+
+.reading-content {
+    max-width: 800px;
+    margin: auto;
+}
+
+.reading-article h2,
+.reflection-box h2,
+.prayer-box h2 {
+    color: #203A31;
+    font-size: 1.6rem;
+    font-weight: 700;
+    margin-bottom: 18px;
+}
+
+.reading-article p,
+.reflection-box p,
+.prayer-box p {
+    color: #626B65;
+    line-height: 1.9;
+}
+
+.scripture-note {
+    background: #fff;
+    padding: 15px 20px;
+    border-left: 4px solid #D7C69B;
+    border-radius: 6px;
+    color: #203A31;
+    margin-top: 20px;
+}
+
+.reflection-box,
+.prayer-box {
+    background: #fff;
+    padding: 30px;
+    border-radius: 12px;
+}
+
+.prayer-box {
+    background: #203A31;
+}
+
+.prayer-box h2,
+.prayer-box p {
+    color: #F5F3ED;
+}
+
+@media (max-width: 768px) {
+    .reflection-box,
+    .prayer-box {
+        padding: 24px;
+    }
+}

@@ -1,0 +1,250 @@
+
+/* =================================
+   FOUNDATION RAISER
+   Main Website Styles
+================================= */
+
+:root {
+    --forest-green: #203A31;
+    --warm-cream: #F5F3ED;
+    --soft-gold: #D7C69B;
+    --sage-green: #E7EFE6;
+    --white: #FFFFFF;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    color: var(--forest-green);
+    background-color: var(--white);
+}
+
+/* NAVIGATION */
+
+.navbar {
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+}
+
+.navbar-brand {
+    color: var(--forest-green) !important;
+    font-size: 23px;
+    letter-spacing: -0.5px;
+}
+
+.nav-link {
+    color: var(--forest-green);
+    font-weight: 500;
+}
+
+.nav-link:hover {
+    color: #A58A50;
+}
+
+/* BUTTONS */
+
+.btn-brand {
+    background-color: var(--forest-green);
+    color: var(--white);
+    border: 1px solid var(--forest-green);
+    padding: 12px 24px;
+    border-radius: 6px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.btn-brand:hover {
+    background-color: #14271F;
+    color: var(--white);
+}
+
+.btn-outline-brand {
+    background-color: transparent;
+    color: var(--forest-green);
+    border: 1px solid var(--forest-green);
+    padding: 12px 24px;
+    border-radius: 6px;
+    text-decoration: none;
+    font-weight: 600;
+}
+
+.btn-outline-brand:hover {
+    background-color: var(--forest-green);
+    color: var(--white);
+}
+
+/* HERO SECTION */
+
+.hero-section {
+    background-color: var(--warm-cream);
+    padding: 110px 20px;
+    text-align: center;
+}
+
+.hero-content {
+    max-width: 850px;
+    margin: auto;
+}
+
+.hero-label {
+    color: #8A7445;
+    font-size: 13px;
+    font-weight: bold;
+    letter-spacing: 2px;
+    margin-bottom: 25px;
+}
+
+.hero-section h1 {
+    font-size: clamp(40px, 6vw, 68px);
+    line-height: 1.15;
+    font-weight: 700;
+    margin-bottom: 25px;
+}
+
+.hero-description {
+    max-width: 680px;
+    margin: 0 auto 30px;
+    font-size: 18px;
+    line-height: 1.8;
+    color: #52645A;
+}
+
+.hero-buttons {
+    display: flex;
+    justify-content: center;
+    gap: 15px;
+    flex-wrap: wrap;
+}
+
+/* INTRODUCTION */
+
+.intro-section {
+    padding: 85px 20px;
+}
+
+.section-label {
+    color: #A58A50;
+    font-size: 13px;
+    font-weight: bold;
+    letter-spacing: 2px;
+    margin-bottom: 15px;
+}
+
+.intro-section h2,
+.values-section h2 {
+    font-size: clamp(28px, 4vw, 40px);
+    font-weight: 700;
+    margin-bottom: 20px;
+}
+
+.section-description {
+    max-width: 700px;
+    margin: auto;
+    line-height: 1.8;
+    color: #64736B;
+    font-size: 17px;
+}
+
+/* CORE VALUES */
+
+.values-section {
+    background-color: var(--sage-green);
+    padding: 85px 20px;
+}
+
+.value-card {
+    height: 100%;
+    background-color: var(--white);
+    padding: 35px 25px;
+    border-radius: 10px;
+    border-bottom: 4px solid var(--soft-gold);
+    transition: transform 0.3s ease;
+}
+
+.value-card:hover {
+    transform: translateY(-5px);
+}
+
+.value-card h3 {
+    font-size: 23px;
+    font-weight: bold;
+    margin-bottom: 15px;
+}
+
+.value-card p {
+    color: #64736B;
+    line-height: 1.7;
+    margin-bottom: 0;
+}
+
+/* CALL TO ACTION */
+
+.join-section {
+    background-color: var(--forest-green);
+    color: var(--white);
+    padding: 80px 20px;
+}
+
+.join-section h2 {
+    font-size: clamp(28px, 4vw, 40px);
+    font-weight: bold;
+    margin-bottom: 20px;
+}
+
+.join-section p {
+    margin-bottom: 30px;
+    line-height: 1.7;
+}
+
+.join-section .btn {
+    padding: 13px 28px;
+    border-radius: 6px;
+    font-weight: 600;
+}
+
+/* FOOTER */
+
+.site-footer {
+    background-color: #172A22;
+    color: var(--white);
+    padding: 45px 20px;
+}
+
+.site-footer h3 {
+    font-weight: bold;
+    margin-bottom: 12px;
+}
+
+.site-footer p {
+    color: #D5DDD7;
+    margin-bottom: 10px;
+}
+
+/* MOBILE RESPONSIVENESS */
+
+@media (max-width: 576px) {
+
+    .hero-section {
+        padding: 75px 20px;
+    }
+
+    .hero-description {
+        font-size: 16px;
+    }
+
+    .hero-buttons {
+        flex-direction: column;
+    }
+
+    .hero-buttons a {
+        width: 100%;
+    }
+
+    .intro-section,
+    .values-section {
+        padding: 65px 20px;
+    }
+}
