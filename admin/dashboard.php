@@ -290,51 +290,31 @@ try {
     <div class="row g-3 mb-5">
 
         <div class="col-md-3">
-
             <div class="card shadow-sm border-0 p-3">
-
                 <h6>Total Members</h6>
-
                 <h2><?= $total_members ?></h2>
-
             </div>
-
         </div>
 
         <div class="col-md-3">
-
             <div class="card shadow-sm border-0 p-3">
-
                 <h6>Pending Applications</h6>
-
                 <h2 class="text-warning"><?= $pending_members ?></h2>
-
             </div>
-
         </div>
 
         <div class="col-md-3">
-
             <div class="card shadow-sm border-0 p-3">
-
                 <h6>Approved Members</h6>
-
                 <h2 class="text-success"><?= $approved_members ?></h2>
-
             </div>
-
         </div>
 
         <div class="col-md-3">
-
             <div class="card shadow-sm border-0 p-3">
-
                 <h6>Rejected Applications</h6>
-
                 <h2 class="text-danger"><?= $rejected_members ?></h2>
-
             </div>
-
         </div>
 
     </div>
@@ -347,39 +327,24 @@ try {
     <div class="row g-3 mb-4">
 
         <div class="col-md-4">
-
             <div class="card shadow-sm border-0 p-3">
-
                 <h6>Total Mentor Applicants</h6>
-
                 <h2><?= $total_mentors ?></h2>
-
             </div>
-
         </div>
 
         <div class="col-md-4">
-
             <div class="card shadow-sm border-0 p-3">
-
                 <h6>Awaiting Screening Decision</h6>
-
                 <h2 class="text-warning"><?= $pending_mentors ?></h2>
-
             </div>
-
         </div>
 
         <div class="col-md-4">
-
             <div class="card shadow-sm border-0 p-3">
-
                 <h6>Approved Mentors</h6>
-
                 <h2 class="text-success"><?= $approved_mentors ?></h2>
-
             </div>
-
         </div>
 
     </div>
@@ -392,19 +357,81 @@ try {
         <h5>Mentor Management</h5>
 
         <p class="text-muted">
-
             Review mentor applications, conduct screening
             and manage mentor approval.
-
         </p>
 
-        <div>
+        <a href="mentor.php" class="btn btn-brand">
+            Manage Mentor Applications
+        </a>
 
-            <a href="mentor.php" class="btn btn-brand">
-                Manage Mentor Applications
-            </a>
+    </div>
 
+
+    <!-- MENTOR GUIDANCE AND REPORT MANAGEMENT -->
+
+    <h4 class="mb-3">Mentorship Programme Administration</h4>
+
+    <div class="row g-3 mb-5">
+
+        <div class="col-md-6">
+            <div class="card shadow-sm border-0 p-4 h-100">
+
+                <h5>Mentor Guidance Centre</h5>
+
+                <p class="text-muted">
+                    Prepare and publish weekly mentorship topics,
+                    learning objectives, Bible references, activities,
+                    discussion questions and Google Meet details.
+                </p>
+
+                <a href="mentor-guidance.php"
+                   class="btn btn-brand mt-auto">
+                    Manage Mentor Guidance
+                </a>
+
+            </div>
         </div>
+
+        <div class="col-md-6">
+            <div class="card shadow-sm border-0 p-4 h-100">
+
+                <h5>Mentor Session Reports</h5>
+
+                <p class="text-muted">
+                    Review mentor acknowledgements, weekly session
+                    reports, attendance, feedback and follow-up actions.
+                </p>
+
+                <a href="session-reports.php"
+                   class="btn btn-brand mt-auto">
+                    View Session Reports
+                </a>
+
+            </div>
+        </div>
+
+    </div>
+
+
+    <!-- DAILY REFLECTION MANAGEMENT -->
+
+    <h4 class="mb-3">Daily Reflection Administration</h4>
+
+    <div class="card shadow-sm border-0 p-4 mb-5">
+
+        <h5>Daily Reflection Centre</h5>
+
+        <p class="text-muted">
+            Create Bible reflections, prepare prayers and daily actions,
+            save drafts, schedule publication and manage published
+            reflections for members and approved mentors.
+        </p>
+
+        <a href="daily-reflections.php"
+           class="btn btn-brand">
+            Manage Daily Reflections
+        </a>
 
     </div>
 
@@ -416,51 +443,31 @@ try {
     <div class="row g-3 mb-4">
 
         <div class="col-md-3">
-
             <div class="card shadow-sm border-0 p-3">
-
                 <h6>Total Mentorship Groups</h6>
-
                 <h2><?= $total_groups ?></h2>
-
             </div>
-
         </div>
 
         <div class="col-md-3">
-
             <div class="card shadow-sm border-0 p-3">
-
                 <h6>Active Groups</h6>
-
                 <h2 class="text-success"><?= $active_groups ?></h2>
-
             </div>
-
         </div>
 
         <div class="col-md-3">
-
             <div class="card shadow-sm border-0 p-3">
-
                 <h6>Assigned Young Members</h6>
-
                 <h2><?= $assigned_members ?></h2>
-
             </div>
-
         </div>
 
         <div class="col-md-3">
-
             <div class="card shadow-sm border-0 p-3">
-
                 <h6>Awaiting Group Assignment</h6>
-
                 <h2 class="text-warning"><?= $unassigned_members ?></h2>
-
             </div>
-
         </div>
 
     </div>
@@ -473,19 +480,13 @@ try {
         <h5>Mentorship Group Management</h5>
 
         <p class="text-muted">
-
             Create mentorship groups, assign approved mentors,
             manage group membership and monitor programme progress.
-
         </p>
 
-        <div>
-
-            <a href="groups.php" class="btn btn-brand">
-                Manage Mentorship Groups
-            </a>
-
-        </div>
+        <a href="groups.php" class="btn btn-brand">
+            Manage Mentorship Groups
+        </a>
 
     </div>
 
@@ -505,15 +506,11 @@ try {
                 <table class="table table-hover align-middle">
 
                     <thead class="table-light">
-
                         <tr>
-
                             <th>Name</th>
                             <th>Email</th>
                             <th>Action</th>
-
                         </tr>
-
                     </thead>
 
                     <tbody>
@@ -525,18 +522,14 @@ try {
                             <tr>
 
                                 <td>
-
                                     <?= e(
                                         $member['first_name'] . " " .
                                         $member['last_name']
                                     ) ?>
-
                                 </td>
 
                                 <td>
-
                                     <?= e($member['email']) ?>
-
                                 </td>
 
                                 <td>
@@ -589,14 +582,10 @@ try {
                     <?php else: ?>
 
                         <tr>
-
                             <td colspan="3"
                                 class="text-center text-muted py-4">
-
                                 No pending applications at the moment.
-
                             </td>
-
                         </tr>
 
                     <?php endif; ?>

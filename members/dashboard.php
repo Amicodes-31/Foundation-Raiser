@@ -30,7 +30,6 @@ $user_id = (int) $_SESSION['user_id'];
 
 // Get logged-in user details
 try {
-
     $stmt = $conn->prepare(
         "SELECT first_name, last_name, email, role, account_status
          FROM users
@@ -45,7 +44,6 @@ try {
     $stmt->close();
 
 } catch (Throwable $e) {
-
     error_log("Member dashboard account error: " . $e->getMessage());
 
     http_response_code(500);
@@ -67,7 +65,6 @@ if (
 
 // Fetch the member's active mentorship assignment
 try {
-
     $group_stmt = $conn->prepare(
         "SELECT mg.group_name, mg.start_date, mg.end_date,
                 mg.group_status,
@@ -95,7 +92,6 @@ try {
     $group_stmt->close();
 
 } catch (Throwable $e) {
-
     error_log("Member dashboard mentorship error: " . $e->getMessage());
 
     http_response_code(500);
@@ -108,9 +104,7 @@ try {
 <html lang="en">
 
 <head>
-
     <meta charset="UTF-8">
-
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <title>Member Dashboard | Foundation Raiser</title>
@@ -120,7 +114,6 @@ try {
         rel="stylesheet">
 
     <link rel="stylesheet" href="../assets/css/styles.css">
-
 </head>
 
 <body class="bg-light">
@@ -132,9 +125,19 @@ try {
         Foundation Raiser
     </span>
 
-    <a href="../logout.php" class="btn btn-outline-light btn-sm">
-        Logout
-    </a>
+    <div class="d-flex flex-wrap gap-2">
+
+        <a href="../pages/daily-reflections.php"
+           class="btn btn-outline-light btn-sm">
+            Daily Reflections
+        </a>
+
+        <a href="../logout.php"
+           class="btn btn-outline-light btn-sm">
+            Logout
+        </a>
+
+    </div>
 
 </nav>
 
@@ -184,14 +187,27 @@ try {
         </p>
 
         <p class="mb-0">
-
             <strong>Account Status:</strong>
-
-            <span class="badge bg-success">
-                Active
-            </span>
-
+            <span class="badge bg-success">Active</span>
         </p>
+
+    </div>
+
+    <!-- DAILY REFLECTION CENTRE -->
+
+    <div class="card shadow-sm border-0 p-4 mb-4">
+
+        <h4>Daily Reflection Centre</h4>
+
+        <p>
+            Grow in faith through daily Bible reflections,
+            thoughtful questions, practical actions and prayer.
+        </p>
+
+        <a href="../pages/daily-reflections.php"
+           class="btn btn-success align-self-start">
+            Read Today's Reflection
+        </a>
 
     </div>
 
@@ -244,7 +260,6 @@ try {
             </p>
 
             <p class="mb-0">
-
                 <strong>Group Status:</strong>
 
                 <?php
@@ -262,7 +277,6 @@ try {
                         ucwords(str_replace('_', ' ', $mentorship['group_status']))
                     ) ?>
                 </span>
-
             </p>
 
         <?php else: ?>
@@ -310,9 +324,7 @@ try {
 
         <a href="contact-administration.php"
            class="btn btn-success">
-
             Contact Administration
-
         </a>
 
     </div>
