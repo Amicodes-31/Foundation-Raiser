@@ -2,10 +2,22 @@
 <?php
 session_start();
 
-
 require_once __DIR__ . "/../config/database.php";
 
+function escape($value) {
+    return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
+}
 
+function postString($key) {
+    $value = $_POST[$key] ?? '';
+    return is_string($value) ? trim($value) : '';
+}
+
+function textLength($value) {
+    return function_exists('mb_strlen')
+        ? mb_strlen($value, 'UTF-8')
+        : strlen($value);
+}
 
 // Ensure the user is logged in
 if (!isset($_SESSION['user_id'])) {
@@ -16,25 +28,32 @@ if (!isset($_SESSION['user_id'])) {
 $user_id = (int) $_SESSION['user_id'];
 
 // Verify that the user is an active member
-$stmt = $conn->prepare(
-    "SELECT first_name, role, account_status
-     FROM users
-     WHERE id = ?
-     LIMIT 1"
-);
+try {
+    $stmt = $conn->prepare(
+        "SELECT first_name, role, account_status
+         FROM users
+         WHERE id = ?
+         LIMIT 1"
+    );
 
-$stmt->bind_param("i", $user_id);
-$stmt->execute();
+    $stmt->bind_param("i", $user_id);
+    $stmt->execute();
 
-$user = $stmt->get_result()->fetch_assoc();
-$stmt->close();
+    $user = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+
+} catch (Throwable $e) {
+    error_log("Member verification error: " . $e->getMessage());
+    http_response_code(500);
+    exit("Unable to load your account. Please try again later.");
+}
 
 if (
     !$user ||
     $user['role'] !== 'member' ||
     $user['account_status'] !== 'active'
 ) {
-    session_unset();
+    $_SESSION = [];
     session_destroy();
 
     header("Location: ../login.php");
@@ -42,7 +61,11 @@ if (
 }
 
 // Generate CSRF security token
-if (empty($_SESSION['csrf_token'])) {
+if (
+    !isset($_SESSION['csrf_token']) ||
+    !is_string($_SESSION['csrf_token']) ||
+    $_SESSION['csrf_token'] === ''
+) {
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 }
 
@@ -75,14 +98,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     } else {
 
-        $action = $_POST['action'] ?? '';
+        $action = postString('action');
 
         // Start a new conversation
         if ($action === 'new_conversation') {
 
-            $subject = trim($_POST['subject'] ?? '');
-            $category = $_POST['category'] ?? '';
-            $message_body = trim($_POST['message'] ?? '');
+            $subject = postString('subject');
+            $category = postString('category');
+            $message_body = postString('message');
 
             if (
                 $subject === '' ||
@@ -92,15 +115,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $message = 'Please complete all fields correctly.';
                 $message_class = 'danger';
 
-            } elseif (strlen($subject) > 255) {
+            } elseif (textLength($subject) > 255) {
                 $message = 'Your subject must not exceed 255 characters.';
+                $message_class = 'danger';
+
+            } elseif (textLength($message_body) > 10000) {
+                $message = 'Your message must not exceed 10,000 characters.';
                 $message_class = 'danger';
 
             } else {
 
-                $conn->begin_transaction();
-
                 try {
+
+                    $conn->begin_transaction();
 
                     $conversation_stmt = $conn->prepare(
                         "INSERT INTO admin_conversations
@@ -117,7 +144,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                     $conversation_stmt->execute();
 
-                    $conversation_id = $conn->insert_id;
+                    $conversation_id = (int) $conn->insert_id;
 
                     $conversation_stmt->close();
 
@@ -167,74 +194,97 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 FILTER_VALIDATE_INT
             );
 
-            $reply = trim($_POST['message'] ?? '');
+            $reply = postString('message');
 
-            if (!$conversation_id || $reply === '') {
-
+            if (
+                !$conversation_id ||
+                $conversation_id < 1 ||
+                $reply === ''
+            ) {
                 $message = 'Please enter a valid reply.';
+                $message_class = 'danger';
+
+            } elseif (textLength($reply) > 10000) {
+                $message = 'Your reply must not exceed 10,000 characters.';
                 $message_class = 'danger';
 
             } else {
 
-                // Confirm that this conversation belongs to this member
-                $check_stmt = $conn->prepare(
-                    "SELECT id, status
-                     FROM admin_conversations
-                     WHERE id = ? AND member_id = ?
-                     LIMIT 1"
-                );
+                try {
 
-                $check_stmt->bind_param(
-                    "ii",
-                    $conversation_id,
-                    $user_id
-                );
+                    $conn->begin_transaction();
 
-                $check_stmt->execute();
-
-                $conversation = $check_stmt->get_result()->fetch_assoc();
-                $check_stmt->close();
-
-                if (!$conversation) {
-
-                    $message = 'Conversation not found.';
-                    $message_class = 'danger';
-
-                } elseif ($conversation['status'] === 'resolved') {
-
-                    $message = 'This conversation has been resolved and cannot receive further replies.';
-                    $message_class = 'warning';
-
-                } else {
-
-                    $reply_stmt = $conn->prepare(
-                        "INSERT INTO admin_messages
-                         (conversation_id, sender_id, sender_role, message)
-                         VALUES (?, ?, 'member', ?)"
+                    // Lock the conversation while checking its status
+                    $check_stmt = $conn->prepare(
+                        "SELECT id, status
+                         FROM admin_conversations
+                         WHERE id = ? AND member_id = ?
+                         LIMIT 1
+                         FOR UPDATE"
                     );
 
-                    $reply_stmt->bind_param(
-                        "iis",
+                    $check_stmt->bind_param(
+                        "ii",
                         $conversation_id,
-                        $user_id,
-                        $reply
+                        $user_id
                     );
 
-                    if ($reply_stmt->execute()) {
+                    $check_stmt->execute();
+
+                    $conversation = $check_stmt->get_result()->fetch_assoc();
+                    $check_stmt->close();
+
+                    if (!$conversation) {
+
+                        $conn->rollback();
+
+                        $message = 'Conversation not found.';
+                        $message_class = 'danger';
+
+                    } elseif ($conversation['status'] === 'resolved') {
+
+                        $conn->rollback();
+
+                        $message = 'This conversation has been resolved and cannot receive further replies.';
+                        $message_class = 'warning';
+
+                    } else {
+
+                        $reply_stmt = $conn->prepare(
+                            "INSERT INTO admin_messages
+                             (conversation_id, sender_id, sender_role, message)
+                             VALUES (?, ?, 'member', ?)"
+                        );
+
+                        $reply_stmt->bind_param(
+                            "iis",
+                            $conversation_id,
+                            $user_id,
+                            $reply
+                        );
+
+                        $reply_stmt->execute();
+                        $reply_stmt->close();
+
+                        $conn->commit();
 
                         header(
                             "Location: contact-administration.php?conversation=" .
                             $conversation_id . "&replied=1"
                         );
                         exit;
-
-                    } else {
-
-                        $message = 'Your reply could not be sent. Please try again.';
-                        $message_class = 'danger';
                     }
 
-                    $reply_stmt->close();
+                } catch (Throwable $e) {
+
+                    $conn->rollback();
+
+                    error_log(
+                        "Member reply error: " . $e->getMessage()
+                    );
+
+                    $message = 'Your reply could not be sent. Please try again.';
+                    $message_class = 'danger';
                 }
             }
         }
@@ -242,75 +292,91 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 // Display success messages
-if (isset($_GET['sent'])) {
+if (isset($_GET['sent']) && $_GET['sent'] === '1') {
     $message = 'Your message has been sent successfully.';
     $message_class = 'success';
-} elseif (isset($_GET['replied'])) {
+
+} elseif (isset($_GET['replied']) && $_GET['replied'] === '1') {
     $message = 'Your reply has been sent successfully.';
     $message_class = 'success';
 }
 
 // Get this member's conversations only
-$history_stmt = $conn->prepare(
-    "SELECT id, subject, category, status, created_at, updated_at
-     FROM admin_conversations
-     WHERE member_id = ?
-     ORDER BY updated_at DESC"
-);
+try {
 
-$history_stmt->bind_param("i", $user_id);
-$history_stmt->execute();
-
-$conversations = $history_stmt->get_result();
-
-// Get selected conversation, if requested
-$selected_conversation = null;
-$conversation_messages = null;
-
-if (isset($_GET['conversation'])) {
-
-    $selected_id = filter_var(
-        $_GET['conversation'],
-        FILTER_VALIDATE_INT
+    $history_stmt = $conn->prepare(
+        "SELECT id, subject, category, status, created_at, updated_at
+         FROM admin_conversations
+         WHERE member_id = ?
+         ORDER BY updated_at DESC"
     );
 
-    if ($selected_id) {
+    $history_stmt->bind_param("i", $user_id);
+    $history_stmt->execute();
 
-        $selected_stmt = $conn->prepare(
-            "SELECT id, subject, category, status, created_at
-             FROM admin_conversations
-             WHERE id = ? AND member_id = ?
-             LIMIT 1"
+    $conversations = $history_stmt->get_result();
+
+    // Get selected conversation, if requested
+    $selected_conversation = null;
+    $conversation_messages = null;
+
+    if (isset($_GET['conversation'])) {
+
+        $selected_id = filter_var(
+            $_GET['conversation'],
+            FILTER_VALIDATE_INT
         );
 
-        $selected_stmt->bind_param(
-            "ii",
-            $selected_id,
-            $user_id
-        );
+        if ($selected_id && $selected_id > 0) {
 
-        $selected_stmt->execute();
-
-        $selected_conversation = $selected_stmt->get_result()->fetch_assoc();
-        $selected_stmt->close();
-
-        if ($selected_conversation) {
-
-            $messages_stmt = $conn->prepare(
-                "SELECT m.message, m.sender_role, m.created_at,
-                        u.first_name, u.last_name
-                 FROM admin_messages m
-                 INNER JOIN users u ON u.id = m.sender_id
-                 WHERE m.conversation_id = ?
-                 ORDER BY m.created_at ASC, m.id ASC"
+            $selected_stmt = $conn->prepare(
+                "SELECT id, subject, category, status, created_at
+                 FROM admin_conversations
+                 WHERE id = ? AND member_id = ?
+                 LIMIT 1"
             );
 
-            $messages_stmt->bind_param("i", $selected_id);
-            $messages_stmt->execute();
+            $selected_stmt->bind_param(
+                "ii",
+                $selected_id,
+                $user_id
+            );
 
-            $conversation_messages = $messages_stmt->get_result();
+            $selected_stmt->execute();
+
+            $selected_conversation = $selected_stmt
+                ->get_result()
+                ->fetch_assoc();
+
+            $selected_stmt->close();
+
+            if ($selected_conversation) {
+
+                $messages_stmt = $conn->prepare(
+                    "SELECT m.message, m.sender_role, m.created_at,
+                            u.first_name, u.last_name
+                     FROM admin_messages m
+                     INNER JOIN users u ON u.id = m.sender_id
+                     WHERE m.conversation_id = ?
+                     ORDER BY m.created_at ASC, m.id ASC"
+                );
+
+                $messages_stmt->bind_param("i", $selected_id);
+                $messages_stmt->execute();
+
+                $conversation_messages = $messages_stmt->get_result();
+            }
         }
     }
+
+} catch (Throwable $e) {
+
+    error_log(
+        "Conversation loading error: " . $e->getMessage()
+    );
+
+    http_response_code(500);
+    exit("Unable to load your conversations. Please try again later.");
 }
 
 ?>
@@ -330,7 +396,7 @@ if (isset($_GET['conversation'])) {
         href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css"
         rel="stylesheet">
 
-    <link rel="stylesheet" href="../assets/css/style.css">
+    <link rel="stylesheet" href="../assets/css/styles.css">
 
     <style>
         .main-green {
@@ -343,6 +409,7 @@ if (isset($_GET['conversation'])) {
             padding: 15px;
             margin-left: auto;
             max-width: 85%;
+            overflow-wrap: anywhere;
         }
 
         .message-admin {
@@ -351,6 +418,7 @@ if (isset($_GET['conversation'])) {
             padding: 15px;
             margin-right: auto;
             max-width: 85%;
+            overflow-wrap: anywhere;
         }
 
         .message-time {
@@ -388,8 +456,8 @@ if (isset($_GET['conversation'])) {
 
     <?php if ($message !== ''): ?>
 
-        <div class="alert alert-<?= htmlspecialchars($message_class) ?>">
-            <?= htmlspecialchars($message) ?>
+        <div class="alert alert-<?= escape($message_class) ?>">
+            <?= escape($message) ?>
         </div>
 
     <?php endif; ?>
@@ -416,7 +484,6 @@ if (isset($_GET['conversation'])) {
 
     </div>
 
-
     <!-- NEW CONVERSATION FORM -->
 
     <div class="card shadow-sm border-0 mb-4">
@@ -430,7 +497,7 @@ if (isset($_GET['conversation'])) {
             <form method="POST">
 
                 <input type="hidden" name="csrf_token"
-                    value="<?= htmlspecialchars($csrf_token) ?>">
+                    value="<?= escape($csrf_token) ?>">
 
                 <input type="hidden" name="action"
                     value="new_conversation">
@@ -469,8 +536,8 @@ if (isset($_GET['conversation'])) {
 
                         <?php foreach ($categories as $value => $label): ?>
 
-                            <option value="<?= htmlspecialchars($value) ?>">
-                                <?= htmlspecialchars($label) ?>
+                            <option value="<?= escape($value) ?>">
+                                <?= escape($label) ?>
                             </option>
 
                         <?php endforeach; ?>
@@ -490,6 +557,7 @@ if (isset($_GET['conversation'])) {
                         id="message"
                         class="form-control"
                         rows="5"
+                        maxlength="10000"
                         required></textarea>
 
                 </div>
@@ -503,7 +571,6 @@ if (isset($_GET['conversation'])) {
         </div>
 
     </div>
-
 
     <!-- CONVERSATION HISTORY -->
 
@@ -539,11 +606,11 @@ if (isset($_GET['conversation'])) {
                                 <tr>
 
                                     <td>
-                                        <?= htmlspecialchars($conversation['subject']) ?>
+                                        <?= escape($conversation['subject']) ?>
                                     </td>
 
                                     <td>
-                                        <?= htmlspecialchars(
+                                        <?= escape(
                                             $categories[$conversation['category']]
                                             ?? 'Other'
                                         ) ?>
@@ -563,8 +630,8 @@ if (isset($_GET['conversation'])) {
                                         }
                                         ?>
 
-                                        <span class="badge <?= $status_class ?>">
-                                            <?= htmlspecialchars(
+                                        <span class="badge <?= escape($status_class) ?>">
+                                            <?= escape(
                                                 ucwords(str_replace(
                                                     '_',
                                                     ' ',
@@ -609,7 +676,6 @@ if (isset($_GET['conversation'])) {
 
     </div>
 
-
     <!-- SELECTED CONVERSATION -->
 
     <?php if ($selected_conversation): ?>
@@ -619,7 +685,7 @@ if (isset($_GET['conversation'])) {
             <div class="card-body p-4">
 
                 <h4>
-                    <?= htmlspecialchars($selected_conversation['subject']) ?>
+                    <?= escape($selected_conversation['subject']) ?>
                 </h4>
 
                 <p class="text-muted">
@@ -645,15 +711,11 @@ if (isset($_GET['conversation'])) {
                                 </strong>
 
                                 <p class="mb-2 mt-2">
-                                    <?= nl2br(htmlspecialchars(
-                                        $msg['message'],
-                                        ENT_QUOTES,
-                                        'UTF-8'
-                                    )) ?>
+                                    <?= nl2br(escape($msg['message'])) ?>
                                 </p>
 
                                 <span class="message-time">
-                                    <?= htmlspecialchars(
+                                    <?= escape(
                                         date(
                                             'd M Y, h:i A',
                                             strtotime($msg['created_at'])
@@ -678,7 +740,7 @@ if (isset($_GET['conversation'])) {
                     <form method="POST">
 
                         <input type="hidden" name="csrf_token"
-                            value="<?= htmlspecialchars($csrf_token) ?>">
+                            value="<?= escape($csrf_token) ?>">
 
                         <input type="hidden" name="action"
                             value="send_reply">
@@ -692,6 +754,7 @@ if (isset($_GET['conversation'])) {
                                 name="message"
                                 class="form-control"
                                 rows="4"
+                                maxlength="10000"
                                 placeholder="Write your reply..."
                                 required></textarea>
 

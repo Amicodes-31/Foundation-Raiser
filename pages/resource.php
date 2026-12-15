@@ -6,14 +6,54 @@ $isLoggedIn = isset($_SESSION['user_id']);
 $dashboardLink = '';
 
 if ($isLoggedIn) {
-    if ($_SESSION['role'] === 'admin') {
+    if (($_SESSION['role'] ?? '') === 'admin') {
         $dashboardLink = '../admin/dashboard.php';
-    } elseif ($_SESSION['role'] === 'mentor') {
+    } elseif (($_SESSION['role'] ?? '') === 'mentor') {
         $dashboardLink = '../mentors/dashboard.php';
     } else {
         $dashboardLink = '../members/dashboard.php';
     }
 }
+
+function escapeResourcePage($value) {
+    return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
+}
+
+$learningResources = [
+    [
+        'id' => 'identity-in-christ',
+        'title' => 'Understanding Your Identity in Christ',
+        'category' => 'Bible Study and Faith',
+        'description' => 'Discover what the Bible says about your identity, your worth and your place in God\'s love. This guide encourages you to build a healthy understanding of who you are in Christ.',
+        'pdf' => 'understanding-your-identity-in-christ.pdf',
+        'anchor' => 'faith-resources'
+    ],
+    [
+        'id' => 'building-confidence',
+        'title' => 'Building Healthy Self-Confidence',
+        'category' => 'Personal Development',
+        'description' => 'A learning guide about recognising your strengths, developing a healthy view of yourself and growing in confidence without comparing yourself with others.',
+        'pdf' => 'building-confidence.pdf',
+        'anchor' => 'personal-development-resources'
+    ],
+    [
+        'id' => 'healthy-friendships',
+        'title' => 'Building Healthy Friendships',
+        'category' => 'Healthy Relationships',
+        'description' => 'Learn how to build meaningful friendships through honesty, respect, good communication, kindness and healthy boundaries.',
+        'pdf' => 'healthy-friendships.pdf',
+        'anchor' => 'relationship-resources'
+    ],
+    [
+        'id' => 'discovering-purpose',
+        'title' => 'Discovering Your Gifts and Purpose',
+        'category' => 'Purpose and Leadership',
+        'description' => 'Explore your gifts, recognise opportunities to serve others and develop the character and responsibility needed for purposeful leadership.',
+        'pdf' => 'discovering-purpose.pdf',
+        'anchor' => 'purpose-resources'
+    ]
+];
+
 ?>
 
 <!DOCTYPE html>
@@ -22,9 +62,9 @@ if ($isLoggedIn) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Learning Resources | Foundation raiser</title>
+    <title>Learning Resources | Foundation Raiser</title>
 
-    <meta name="description" content="Explore faith-based learning, personal development, healthy relationships and purpose resources at Foundation raiser.">
+    <meta name="description" content="Explore faith-based learning, personal development, healthy relationships and purpose resources at Foundation Raiser.">
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/home.css">
@@ -50,14 +90,32 @@ if ($isLoggedIn) {
             display: block;
         }
 
+        .resource-status {
+            display: inline-block;
+            background: #203A31;
+            color: #fff;
+            padding: 10px 18px;
+            border-radius: 8px;
+            text-decoration: none;
+            font-weight: 600;
+            margin-top: 10px;
+            transition: background 0.2s ease;
+        }
+
+        .resource-status:hover {
+            background: #2e5144;
+            color: #fff;
+        }
+
         .available-resource {
             max-width: 850px;
-            margin: 35px auto 0;
+            margin: 25px auto;
             padding: 30px;
             background: #F5F3ED;
             border: 1px solid #D7C69B;
             border-radius: 18px;
             text-align: left;
+            scroll-margin-top: 30px;
         }
 
         .available-resource h3 {
@@ -87,14 +145,18 @@ if ($isLoggedIn) {
             margin-top: 20px;
         }
 
-        .resource-read-btn {
+        .resource-read-btn,
+        .resource-download-btn {
             display: inline-block;
-            background: #203A31;
-            color: #fff;
             padding: 11px 22px;
             border-radius: 8px;
             text-decoration: none;
             font-weight: 600;
+        }
+
+        .resource-read-btn {
+            background: #203A31;
+            color: #fff;
         }
 
         .resource-read-btn:hover {
@@ -103,13 +165,8 @@ if ($isLoggedIn) {
         }
 
         .resource-download-btn {
-            display: inline-block;
             background: #D7C69B;
             color: #203A31;
-            padding: 11px 22px;
-            border-radius: 8px;
-            text-decoration: none;
-            font-weight: 600;
         }
 
         .resource-download-btn:hover {
@@ -148,8 +205,8 @@ if ($isLoggedIn) {
     <div class="container">
 
         <a class="navbar-brand d-flex align-items-center gap-2 fw-bold" href="../index.php">
-            <img src="../assets/images/logo.png" alt="Foundation raiser logo" class="site-logo">
-            <span>Foundation raiser</span>
+            <img src="../assets/images/logo.png" alt="Foundation Raiser logo" class="site-logo">
+            <span>Foundation Raiser</span>
         </a>
 
         <button class="navbar-toggler" type="button"
@@ -177,7 +234,7 @@ if ($isLoggedIn) {
                 </li>
 
                 <li class="nav-item">
-                    <a class="nav-link active" href="resources.php">Resources</a>
+                    <a class="nav-link active" href="resource-library.php">Resources</a>
                 </li>
 
                 <li class="nav-item">
@@ -187,7 +244,8 @@ if ($isLoggedIn) {
                 <?php if ($isLoggedIn): ?>
 
                     <li class="nav-item">
-                        <a class="btn btn-brand ms-lg-2" href="<?php echo htmlspecialchars($dashboardLink); ?>">
+                        <a class="btn btn-brand ms-lg-2"
+                           href="<?php echo escapeResourcePage($dashboardLink); ?>">
                             My Dashboard
                         </a>
                     </li>
@@ -249,7 +307,7 @@ if ($isLoggedIn) {
                 become wiser, stronger and more purposeful.
             </p>
 
-            <img src="../assets/images/Faith-growth.JPEG"
+            <img src="../assets/images/faith-growth.JPEG"
                  alt="Faith and personal growth"
                  class="resource-feature-image">
         </div>
@@ -267,9 +325,7 @@ if ($isLoggedIn) {
             <div class="col-md-6">
                 <div class="resource-card">
                     <span class="resource-number">01</span>
-
                     <p class="resource-category-tag">FAITH DEVELOPMENT</p>
-
                     <h3>Bible Study and Faith</h3>
 
                     <p>
@@ -279,16 +335,16 @@ if ($isLoggedIn) {
                         with God.
                     </p>
 
-                    <span class="resource-status">Learning category</span>
+                    <a href="#faith-resources" class="resource-status">
+                        Explore Faith Resources
+                    </a>
                 </div>
             </div>
 
             <div class="col-md-6">
                 <div class="resource-card">
                     <span class="resource-number">02</span>
-
                     <p class="resource-category-tag">PERSONAL GROWTH</p>
-
                     <h3>Personal Development</h3>
 
                     <p>
@@ -297,16 +353,16 @@ if ($isLoggedIn) {
                         habits and developing your abilities.
                     </p>
 
-                    <span class="resource-status">Learning category</span>
+                    <a href="#personal-development-resources" class="resource-status">
+                        Explore Personal Development
+                    </a>
                 </div>
             </div>
 
             <div class="col-md-6">
                 <div class="resource-card">
                     <span class="resource-number">03</span>
-
                     <p class="resource-category-tag">FRIENDSHIP AND CHARACTER</p>
-
                     <h3>Healthy Relationships</h3>
 
                     <p>
@@ -315,16 +371,16 @@ if ($isLoggedIn) {
                         positive relationships with others.
                     </p>
 
-                    <span class="resource-status">Learning category</span>
+                    <a href="#relationship-resources" class="resource-status">
+                        Explore Relationship Resources
+                    </a>
                 </div>
             </div>
 
             <div class="col-md-6">
                 <div class="resource-card">
                     <span class="resource-number">04</span>
-
                     <p class="resource-category-tag">PURPOSE DISCOVERY</p>
-
                     <h3>Purpose and Leadership</h3>
 
                     <p>
@@ -333,7 +389,9 @@ if ($isLoggedIn) {
                         discover meaningful ways to contribute.
                     </p>
 
-                    <span class="resource-status">Learning category</span>
+                    <a href="#purpose-resources" class="resource-status">
+                        Explore Purpose Resources
+                    </a>
                 </div>
             </div>
 
@@ -360,51 +418,61 @@ if ($isLoggedIn) {
                 and journey towards purposeful living.
             </p>
 
-            <img src="../assets/images/Fellowship.JPEG"
+            <img src="../assets/images/fellowship.JPEG"
                  alt="Young people learning and growing together"
                  class="library-feature-image">
 
-            <!-- AVAILABLE PDF RESOURCE -->
-            <div class="available-resource">
+        </div>
 
-                <span class="resource-pdf-tag">PDF LEARNING GUIDE</span>
+        <?php foreach ($learningResources as $item): ?>
 
-                <h3>Understanding Your Identity in Christ</h3>
+            <?php
+                $pdfPath = __DIR__ . '/../assets/resources/pdfs/' . $item['pdf'];
+                $pdfUrl = '../assets/resources/pdfs/' . rawurlencode($item['pdf']);
+                $pdfExists = is_file($pdfPath);
 
-                <p>
-                    Discover what the Bible says about your
-                    identity, your worth and your place in
-                    God's love. This guide encourages you
-                    to build a healthy understanding of who
-                    you are in Christ.
-                </p>
+                $readUrl = 'read-resources.php?id=' . rawurlencode($item['id']);
+            ?>
 
-                <p>
-                    <strong>Category:</strong> Faith Development
-                    <br>
-                    <strong>Format:</strong> PDF
-                </p>
+            <div class="available-resource"
+                 id="<?php echo escapeResourcePage($item['anchor']); ?>">
+
+                <span class="resource-pdf-tag">
+                    <?php echo escapeResourcePage($item['category']); ?>
+                </span>
+
+                <h3><?php echo escapeResourcePage($item['title']); ?></h3>
+
+                <p><?php echo escapeResourcePage($item['description']); ?></p>
 
                 <div class="resource-actions">
 
-                    <a href="../assets/resources/pdfs/understanding-your-identity-in-christ.pdf"
-                       target="_blank"
-                       rel="noopener"
+                    <a href="<?php echo escapeResourcePage($readUrl); ?>"
                        class="resource-read-btn">
                         Read Online
                     </a>
 
-                    <a href="../assets/resources/pdfs/understanding-your-identity-in-christ.pdf"
-                       download="understanding-your-identity-in-christ.pdf"
-                       class="resource-download-btn">
-                        Download PDF
-                    </a>
+                    <?php if ($pdfExists): ?>
+
+                        <a href="<?php echo escapeResourcePage($pdfUrl); ?>"
+                           download
+                           class="resource-download-btn">
+                            Download PDF
+                        </a>
+
+                    <?php else: ?>
+
+                        <span class="resource-coming-soon">
+                            PDF currently unavailable.
+                        </span>
+
+                    <?php endif; ?>
 
                 </div>
 
             </div>
 
-        </div>
+        <?php endforeach; ?>
 
     </div>
 </section>
@@ -437,16 +505,16 @@ if ($isLoggedIn) {
     <div class="container text-center">
 
         <img src="../assets/images/logo.png"
-             alt="Foundation raiser logo"
+             alt="Foundation Raiser logo"
              class="footer-logo mb-3">
 
-        <h3>Foundation raiser</h3>
+        <h3>Foundation Raiser</h3>
 
         <p>Faith. Friendship. Growth. Purpose.</p>
 
         <p>
             &copy; <?php echo date('Y'); ?>
-            Foundation raiser. All rights reserved.
+            Foundation Raiser. All rights reserved.
         </p>
 
     </div>

@@ -2,96 +2,129 @@
 <?php
 session_start();
 
-require_once "config/database.php";
+require_once __DIR__ . "/config/database.php";
 
 $error = "";
+
+// Create a CSRF token for the login form
+if (empty($_SESSION['login_csrf_token'])) {
+    $_SESSION['login_csrf_token'] = bin2hex(random_bytes(32));
+}
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
     $email = strtolower(trim($_POST['email'] ?? ""));
     $password = $_POST['password'] ?? "";
+    $csrfToken = $_POST['csrf_token'] ?? "";
 
-    if (!filter_var($email, FILTER_VALIDATE_EMAIL) || $password === "") {
+    // Verify CSRF token
+    if (
+        !is_string($csrfToken) ||
+        !hash_equals($_SESSION['login_csrf_token'], $csrfToken)
+    ) {
+        $error = "Your session has expired. Please refresh the page and try again.";
 
+    } elseif (
+        !filter_var($email, FILTER_VALIDATE_EMAIL) ||
+        !is_string($password) ||
+        $password === ""
+    ) {
         $error = "Please enter a valid email address and password.";
 
     } else {
 
-        $stmt = $conn->prepare(
-            "SELECT id, first_name, last_name, email,
-                    password_hash, role, account_status
-             FROM users
-             WHERE email = ?
-             LIMIT 1"
-        );
+        try {
 
-        $stmt->bind_param("s", $email);
-        $stmt->execute();
+            $stmt = $conn->prepare(
+                "SELECT id, first_name, last_name, email,
+                        password_hash, role, account_status
+                 FROM users
+                 WHERE email = ?
+                 LIMIT 1"
+            );
 
-        $result = $stmt->get_result();
+            if (!$stmt) {
+                throw new Exception("Login query could not be prepared.");
+            }
 
-        if ($result->num_rows === 1) {
+            $stmt->bind_param("s", $email);
+            $stmt->execute();
 
-            $user = $result->fetch_assoc();
+            $result = $stmt->get_result();
 
-            if (password_verify($password, $user['password_hash'])) {
+            if ($result && $result->num_rows === 1) {
 
-                if ($user['account_status'] !== 'active') {
+                $user = $result->fetch_assoc();
 
-                    if ($user['account_status'] === 'pending') {
-                        $error = "Your account is awaiting administrator approval.";
-                    } elseif ($user['account_status'] === 'rejected') {
-                        $error = "Your application was not approved. Please contact Foundation Raiser.";
+                if (password_verify($password, $user['password_hash'])) {
+
+                    // Accept only recognised account roles
+                    $allowedRoles = ['admin', 'mentor', 'member'];
+
+                    if (!in_array($user['role'], $allowedRoles, true)) {
+
+                        $error = "Access denied. Please contact Foundation Raiser.";
+
+                    } elseif ($user['account_status'] !== 'active') {
+
+                        if ($user['account_status'] === 'pending') {
+                            $error = "Your account is awaiting administrator approval.";
+
+                        } elseif ($user['account_status'] === 'rejected') {
+                            $error = "Your application was not approved. Please contact Foundation Raiser.";
+
+                        } else {
+                            $error = "Your account is currently unavailable. Please contact Foundation Raiser.";
+                        }
+
                     } else {
-                        $error = "Your account is currently unavailable. Please contact Foundation Raiser.";
+
+                        // Regenerate session ID after successful authentication
+                        session_regenerate_id(true);
+
+                        // Store authenticated user information
+                        $_SESSION['user_id'] = $user['id'];
+                        $_SESSION['first_name'] = $user['first_name'];
+                        $_SESSION['last_name'] = $user['last_name'];
+                        $_SESSION['email'] = $user['email'];
+                        $_SESSION['role'] = $user['role'];
+
+                        // Remove the login CSRF token after successful login
+                        unset($_SESSION['login_csrf_token']);
+
+                        // Redirect according to account role
+                        switch ($user['role']) {
+
+                            case 'admin':
+                                header("Location: admin/dashboard.php");
+                                exit;
+
+                            case 'mentor':
+                                header("Location: mentors/dashboard.php");
+                                exit;
+
+                            case 'member':
+                                header("Location: members/dashboard.php");
+                                exit;
+                        }
                     }
 
                 } else {
-
-                    // Regenerate session ID for security
-                    session_regenerate_id(true);
-
-                    $_SESSION['user_id'] = $user['id'];
-                    $_SESSION['first_name'] = $user['first_name'];
-                    $_SESSION['last_name'] = $user['last_name'];
-                    $_SESSION['email'] = $user['email'];
-                    $_SESSION['role'] = $user['role'];
-
-                    // Redirect according to account role
-                    if ($user['role'] === 'admin') {
-
-                        header("Location: admin/dashboard.php");
-                        exit;
-
-                    } elseif ($user['role'] === 'mentor') {
-
-                        header("Location: mentors/dashboard.php");
-                        exit;
-
-                    } elseif ($user['role'] === 'member') {
-
-                        header("Location: members/dashboard.php");
-                        exit;
-
-                    } else {
-
-                        session_unset();
-                        session_destroy();
-
-                        http_response_code(403);
-                        exit("Access denied. Unrecognised account role.");
-                    }
+                    $error = "Incorrect email address or password.";
                 }
 
             } else {
                 $error = "Incorrect email address or password.";
             }
 
-        } else {
-            $error = "Incorrect email address or password.";
-        }
+            $stmt->close();
 
-        $stmt->close();
+        } catch (Throwable $e) {
+
+            error_log("Foundation Raiser login error: " . $e->getMessage());
+
+            $error = "Unable to process your login right now. Please try again.";
+        }
     }
 }
 ?>
@@ -103,11 +136,11 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Login | Foundation raiser</title>
+    <title>Login | Foundation Raiser</title>
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
 
-    <link rel="stylesheet" href="assets/css/style.css">
+    <link rel="stylesheet" href="assets/css/styles.css">
 </head>
 
 <body>
@@ -125,14 +158,14 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     <h2>Welcome Back</h2>
 
                     <p>
-                        Log in to your Foundation raiser account.
+                        Log in to your Foundation Raiser account.
                     </p>
 
                 </div>
 
                 <?php if ($error !== ""): ?>
 
-                    <div class="alert alert-warning">
+                    <div class="alert alert-warning" role="alert">
                         <?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?>
                     </div>
 
@@ -140,28 +173,44 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
                 <form method="POST" action="">
 
+                    <input
+                        type="hidden"
+                        name="csrf_token"
+                        value="<?= htmlspecialchars($_SESSION['login_csrf_token'], ENT_QUOTES, 'UTF-8') ?>"
+                    >
+
                     <div class="mb-3">
 
-                        <label class="form-label">Email Address</label>
+                        <label for="email" class="form-label">
+                            Email Address
+                        </label>
 
                         <input
                             type="email"
+                            id="email"
                             name="email"
                             class="form-control"
+                            value="<?= htmlspecialchars($email ?? '', ENT_QUOTES, 'UTF-8') ?>"
+                            maxlength="254"
                             required
+                            autocomplete="email"
                         >
 
                     </div>
 
                     <div class="mb-4">
 
-                        <label class="form-label">Password</label>
+                        <label for="password" class="form-label">
+                            Password
+                        </label>
 
                         <input
                             type="password"
+                            id="password"
                             name="password"
                             class="form-control"
                             required
+                            autocomplete="current-password"
                         >
 
                     </div>

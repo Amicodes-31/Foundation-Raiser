@@ -4,17 +4,45 @@ session_start();
 
 require_once "../config/database.php";
 
-// Check administrator login
+/*
+==========================================
+HELPER FUNCTIONS
+==========================================
+*/
+
+function e($value)
+{
+    return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
+}
+
+function dashboardCount($conn, $sql)
+{
+    $result = $conn->query($sql);
+
+    if (!$result) {
+        throw new RuntimeException("Dashboard statistics query failed.");
+    }
+
+    $row = $result->fetch_assoc();
+
+    return (int) ($row['total'] ?? 0);
+}
+
+/*
+==========================================
+VERIFY ADMINISTRATOR LOGIN
+==========================================
+*/
+
 if (!isset($_SESSION['user_id'])) {
     header("Location: ../login.php");
     exit;
 }
 
-// Verify administrator role
 $user_id = (int) $_SESSION['user_id'];
 
 $stmt = $conn->prepare(
-    "SELECT role, first_name, last_name
+    "SELECT role, first_name, last_name, account_status
      FROM users
      WHERE id = ?
      LIMIT 1"
@@ -26,118 +54,165 @@ $stmt->execute();
 $admin = $stmt->get_result()->fetch_assoc();
 $stmt->close();
 
-if (!$admin || $admin['role'] !== 'admin') {
+if (
+    !$admin ||
+    $admin['role'] !== 'admin' ||
+    $admin['account_status'] !== 'active'
+) {
     http_response_code(403);
     exit("Access denied.");
 }
 
-// Generate CSRF security token
-if (empty($_SESSION['csrf_token'])) {
+/*
+==========================================
+GENERATE CSRF SECURITY TOKEN
+==========================================
+*/
+
+if (
+    !isset($_SESSION['csrf_token']) ||
+    !is_string($_SESSION['csrf_token'])
+) {
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 }
 
-// MEMBERSHIP STATISTICS
+/*
+==========================================
+FETCH DASHBOARD STATISTICS
+==========================================
+*/
 
-$total_members = $conn->query(
-    "SELECT COUNT(*) AS total
-     FROM users
-     WHERE role = 'member'"
-)->fetch_assoc()['total'];
+try {
 
-$pending_members = $conn->query(
-    "SELECT COUNT(*) AS total
-     FROM users
-     WHERE role = 'member'
-     AND account_status = 'pending'"
-)->fetch_assoc()['total'];
+    // MEMBERSHIP STATISTICS
 
-$approved_members = $conn->query(
-    "SELECT COUNT(*) AS total
-     FROM users
-     WHERE role = 'member'
-     AND account_status = 'active'"
-)->fetch_assoc()['total'];
+    $total_members = dashboardCount(
+        $conn,
+        "SELECT COUNT(*) AS total
+         FROM users
+         WHERE role = 'member'"
+    );
 
-$rejected_members = $conn->query(
-    "SELECT COUNT(*) AS total
-     FROM users
-     WHERE role = 'member'
-     AND account_status = 'rejected'"
-)->fetch_assoc()['total'];
+    $pending_members = dashboardCount(
+        $conn,
+        "SELECT COUNT(*) AS total
+         FROM users
+         WHERE role = 'member'
+         AND account_status = 'pending'"
+    );
 
+    $approved_members = dashboardCount(
+        $conn,
+        "SELECT COUNT(*) AS total
+         FROM users
+         WHERE role = 'member'
+         AND account_status = 'active'"
+    );
 
-// MENTOR STATISTICS
-
-$total_mentors = $conn->query(
-    "SELECT COUNT(*) AS total
-     FROM users
-     WHERE role = 'mentor'"
-)->fetch_assoc()['total'];
-
-$pending_mentors = $conn->query(
-    "SELECT COUNT(*) AS total
-     FROM users u
-     INNER JOIN mentor_profiles mp ON mp.user_id = u.id
-     WHERE u.role = 'mentor'
-     AND mp.screening_status IN ('not_started', 'in_progress')"
-)->fetch_assoc()['total'];
-
-$approved_mentors = $conn->query(
-    "SELECT COUNT(*) AS total
-     FROM users u
-     INNER JOIN mentor_profiles mp ON mp.user_id = u.id
-     WHERE u.role = 'mentor'
-     AND mp.screening_status = 'approved'
-     AND u.account_status = 'active'"
-)->fetch_assoc()['total'];
+    $rejected_members = dashboardCount(
+        $conn,
+        "SELECT COUNT(*) AS total
+         FROM users
+         WHERE role = 'member'
+         AND account_status = 'rejected'"
+    );
 
 
-// PROGRAMME STATISTICS
+    // MENTOR STATISTICS
 
-$total_groups = $conn->query(
-    "SELECT COUNT(*) AS total
-     FROM mentorship_groups"
-)->fetch_assoc()['total'];
+    $total_mentors = dashboardCount(
+        $conn,
+        "SELECT COUNT(*) AS total
+         FROM users
+         WHERE role = 'mentor'"
+    );
 
-$active_groups = $conn->query(
-    "SELECT COUNT(*) AS total
-     FROM mentorship_groups
-     WHERE group_status = 'active'"
-)->fetch_assoc()['total'];
+    $pending_mentors = dashboardCount(
+        $conn,
+        "SELECT COUNT(*) AS total
+         FROM users u
+         INNER JOIN mentor_profiles mp ON mp.user_id = u.id
+         WHERE u.role = 'mentor'
+         AND mp.screening_status IN ('not_started', 'in_progress')
+         AND u.account_status = 'pending'"
+    );
 
-$assigned_members = $conn->query(
-    "SELECT COUNT(DISTINCT gm.member_id) AS total
-     FROM group_members gm
-     INNER JOIN mentorship_groups mg ON mg.id = gm.group_id
-     WHERE gm.membership_status = 'active'
-     AND mg.group_status IN ('planned', 'active')"
-)->fetch_assoc()['total'];
+    $approved_mentors = dashboardCount(
+        $conn,
+        "SELECT COUNT(*) AS total
+         FROM users u
+         INNER JOIN mentor_profiles mp ON mp.user_id = u.id
+         WHERE u.role = 'mentor'
+         AND mp.screening_status = 'approved'
+         AND u.account_status = 'active'"
+    );
 
-$unassigned_members = $conn->query(
-    "SELECT COUNT(*) AS total
-     FROM users u
-     WHERE u.role = 'member'
-     AND u.account_status = 'active'
-     AND NOT EXISTS (
-         SELECT 1
+
+    // PROGRAMME STATISTICS
+
+    $total_groups = dashboardCount(
+        $conn,
+        "SELECT COUNT(*) AS total
+         FROM mentorship_groups"
+    );
+
+    $active_groups = dashboardCount(
+        $conn,
+        "SELECT COUNT(*) AS total
+         FROM mentorship_groups
+         WHERE group_status = 'active'"
+    );
+
+    $assigned_members = dashboardCount(
+        $conn,
+        "SELECT COUNT(DISTINCT gm.member_id) AS total
          FROM group_members gm
-         INNER JOIN mentorship_groups mg ON mg.id = gm.group_id
-         WHERE gm.member_id = u.id
-         AND gm.membership_status = 'active'
-         AND mg.group_status IN ('planned', 'active')
-     )"
-)->fetch_assoc()['total'];
+         INNER JOIN mentorship_groups mg
+         ON mg.id = gm.group_id
+         WHERE gm.membership_status = 'active'
+         AND mg.group_status IN ('planned', 'active')"
+    );
+
+    $unassigned_members = dashboardCount(
+        $conn,
+        "SELECT COUNT(*) AS total
+         FROM users u
+         WHERE u.role = 'member'
+         AND u.account_status = 'active'
+         AND NOT EXISTS (
+             SELECT 1
+             FROM group_members gm
+             INNER JOIN mentorship_groups mg
+             ON mg.id = gm.group_id
+             WHERE gm.member_id = u.id
+             AND gm.membership_status = 'active'
+             AND mg.group_status IN ('planned', 'active')
+         )"
+    );
 
 
-// FETCH PENDING MEMBER APPLICATIONS
+    // FETCH PENDING MEMBER APPLICATIONS
 
-$pending_list = $conn->query(
-    "SELECT id, first_name, last_name, email
-     FROM users
-     WHERE role = 'member'
-     AND account_status = 'pending'
-     ORDER BY id DESC"
-);
+    $pending_list = $conn->query(
+        "SELECT id, first_name, last_name, email
+         FROM users
+         WHERE role = 'member'
+         AND account_status = 'pending'
+         ORDER BY id DESC"
+    );
+
+    if (!$pending_list) {
+        throw new RuntimeException("Pending applications query failed.");
+    }
+
+} catch (Throwable $e) {
+
+    error_log("Admin dashboard error: " . $e->getMessage());
+
+    http_response_code(500);
+    exit("Unable to load the administrator dashboard. Please try again.");
+
+}
 
 ?>
 
@@ -149,12 +224,12 @@ $pending_list = $conn->query(
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Admin Dashboard | Foundation raiser</title>
+    <title>Admin Dashboard | Foundation Raiser</title>
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css"
           rel="stylesheet">
 
-    <link rel="stylesheet" href="../assets/css/style.css">
+    <link rel="stylesheet" href="../assets/css/styles.css">
 
 </head>
 
@@ -164,7 +239,7 @@ $pending_list = $conn->query(
      style="background-color: #203A31;">
 
     <span class="navbar-brand fw-bold">
-        Foundation raiser | Admin
+        Foundation Raiser | Admin
     </span>
 
     <a href="../logout.php" class="btn btn-outline-light btn-sm">
@@ -176,14 +251,18 @@ $pending_list = $conn->query(
 <div class="container py-5">
 
     <h2 class="mb-2">
+
         Welcome,
-        <?= htmlspecialchars($admin['first_name'], ENT_QUOTES, 'UTF-8') ?>!
+        <?= e($admin['first_name']) ?>!
+
     </h2>
 
     <p class="text-muted mb-4">
         Administrator Dashboard
     </p>
 
+
+    <!-- APPLICATION UPDATE NOTIFICATION -->
 
     <?php if (isset($_GET['updated'])): ?>
 
@@ -211,31 +290,51 @@ $pending_list = $conn->query(
     <div class="row g-3 mb-5">
 
         <div class="col-md-3">
+
             <div class="card shadow-sm border-0 p-3">
+
                 <h6>Total Members</h6>
-                <h2><?= (int) $total_members ?></h2>
+
+                <h2><?= $total_members ?></h2>
+
             </div>
+
         </div>
 
         <div class="col-md-3">
+
             <div class="card shadow-sm border-0 p-3">
+
                 <h6>Pending Applications</h6>
-                <h2 class="text-warning"><?= (int) $pending_members ?></h2>
+
+                <h2 class="text-warning"><?= $pending_members ?></h2>
+
             </div>
+
         </div>
 
         <div class="col-md-3">
+
             <div class="card shadow-sm border-0 p-3">
+
                 <h6>Approved Members</h6>
-                <h2 class="text-success"><?= (int) $approved_members ?></h2>
+
+                <h2 class="text-success"><?= $approved_members ?></h2>
+
             </div>
+
         </div>
 
         <div class="col-md-3">
+
             <div class="card shadow-sm border-0 p-3">
+
                 <h6>Rejected Applications</h6>
-                <h2 class="text-danger"><?= (int) $rejected_members ?></h2>
+
+                <h2 class="text-danger"><?= $rejected_members ?></h2>
+
             </div>
+
         </div>
 
     </div>
@@ -248,24 +347,39 @@ $pending_list = $conn->query(
     <div class="row g-3 mb-4">
 
         <div class="col-md-4">
+
             <div class="card shadow-sm border-0 p-3">
+
                 <h6>Total Mentor Applicants</h6>
-                <h2><?= (int) $total_mentors ?></h2>
+
+                <h2><?= $total_mentors ?></h2>
+
             </div>
+
         </div>
 
         <div class="col-md-4">
+
             <div class="card shadow-sm border-0 p-3">
+
                 <h6>Awaiting Screening Decision</h6>
-                <h2 class="text-warning"><?= (int) $pending_mentors ?></h2>
+
+                <h2 class="text-warning"><?= $pending_mentors ?></h2>
+
             </div>
+
         </div>
 
         <div class="col-md-4">
+
             <div class="card shadow-sm border-0 p-3">
+
                 <h6>Approved Mentors</h6>
-                <h2 class="text-success"><?= (int) $approved_mentors ?></h2>
+
+                <h2 class="text-success"><?= $approved_mentors ?></h2>
+
             </div>
+
         </div>
 
     </div>
@@ -278,14 +392,18 @@ $pending_list = $conn->query(
         <h5>Mentor Management</h5>
 
         <p class="text-muted">
+
             Review mentor applications, conduct screening
             and manage mentor approval.
+
         </p>
 
         <div>
-            <a href="mentors.php" class="btn btn-brand">
+
+            <a href="mentor.php" class="btn btn-brand">
                 Manage Mentor Applications
             </a>
+
         </div>
 
     </div>
@@ -298,51 +416,75 @@ $pending_list = $conn->query(
     <div class="row g-3 mb-4">
 
         <div class="col-md-3">
+
             <div class="card shadow-sm border-0 p-3">
+
                 <h6>Total Mentorship Groups</h6>
-                <h2><?= (int) $total_groups ?></h2>
+
+                <h2><?= $total_groups ?></h2>
+
             </div>
+
         </div>
 
         <div class="col-md-3">
+
             <div class="card shadow-sm border-0 p-3">
+
                 <h6>Active Groups</h6>
-                <h2 class="text-success"><?= (int) $active_groups ?></h2>
+
+                <h2 class="text-success"><?= $active_groups ?></h2>
+
             </div>
+
         </div>
 
         <div class="col-md-3">
+
             <div class="card shadow-sm border-0 p-3">
+
                 <h6>Assigned Young Members</h6>
-                <h2><?= (int) $assigned_members ?></h2>
+
+                <h2><?= $assigned_members ?></h2>
+
             </div>
+
         </div>
 
         <div class="col-md-3">
+
             <div class="card shadow-sm border-0 p-3">
+
                 <h6>Awaiting Group Assignment</h6>
-                <h2 class="text-warning"><?= (int) $unassigned_members ?></h2>
+
+                <h2 class="text-warning"><?= $unassigned_members ?></h2>
+
             </div>
+
         </div>
 
     </div>
 
 
-    <!-- GROUP MANAGEMENT LINK -->
+    <!-- GROUP MANAGEMENT -->
 
     <div class="card shadow-sm border-0 p-4 mb-5">
 
         <h5>Mentorship Group Management</h5>
 
         <p class="text-muted">
+
             Create mentorship groups, assign approved mentors,
             manage group membership and monitor programme progress.
+
         </p>
 
         <div>
+
             <a href="groups.php" class="btn btn-brand">
                 Manage Mentorship Groups
             </a>
+
         </div>
 
     </div>
@@ -365,9 +507,11 @@ $pending_list = $conn->query(
                     <thead class="table-light">
 
                         <tr>
+
                             <th>Name</th>
                             <th>Email</th>
                             <th>Action</th>
+
                         </tr>
 
                     </thead>
@@ -381,19 +525,18 @@ $pending_list = $conn->query(
                             <tr>
 
                                 <td>
-                                    <?= htmlspecialchars(
-                                        $member['first_name'] . " " . $member['last_name'],
-                                        ENT_QUOTES,
-                                        'UTF-8'
+
+                                    <?= e(
+                                        $member['first_name'] . " " .
+                                        $member['last_name']
                                     ) ?>
+
                                 </td>
 
                                 <td>
-                                    <?= htmlspecialchars(
-                                        $member['email'],
-                                        ENT_QUOTES,
-                                        'UTF-8'
-                                    ) ?>
+
+                                    <?= e($member['email']) ?>
+
                                 </td>
 
                                 <td>
@@ -413,11 +556,7 @@ $pending_list = $conn->query(
                                         <input
                                             type="hidden"
                                             name="csrf_token"
-                                            value="<?= htmlspecialchars(
-                                                $_SESSION['csrf_token'],
-                                                ENT_QUOTES,
-                                                'UTF-8'
-                                            ) ?>"
+                                            value="<?= e($_SESSION['csrf_token']) ?>"
                                         >
 
                                         <button
@@ -450,9 +589,14 @@ $pending_list = $conn->query(
                     <?php else: ?>
 
                         <tr>
-                            <td colspan="3" class="text-center text-muted py-4">
+
+                            <td colspan="3"
+                                class="text-center text-muted py-4">
+
                                 No pending applications at the moment.
+
                             </td>
+
                         </tr>
 
                     <?php endif; ?>

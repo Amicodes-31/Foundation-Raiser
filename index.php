@@ -1,15 +1,22 @@
+
 <?php
 session_start();
 
-$isLoggedIn = isset($_SESSION['user_id']);
-$userRole = $_SESSION['role'] ?? 'member';
+$allowedRoles = ['admin', 'mentor', 'member'];
+
+$userRole = $_SESSION['role'] ?? '';
+
+$isLoggedIn = isset($_SESSION['user_id'])
+    && in_array($userRole, $allowedRoles, true);
 
 $dashboardLink = 'members/dashboard.php';
 
-if ($userRole === 'admin') {
-    $dashboardLink = 'admin/dashboard.php';
-} elseif ($userRole === 'mentor') {
-    $dashboardLink = 'mentors/dashboard.php';
+if ($isLoggedIn) {
+    if ($userRole === 'admin') {
+        $dashboardLink = 'admin/dashboard.php';
+    } elseif ($userRole === 'mentor') {
+        $dashboardLink = 'mentors/dashboard.php';
+    }
 }
 
 $joinLink = $isLoggedIn ? $dashboardLink : 'register.php';
@@ -22,10 +29,10 @@ $joinText = $isLoggedIn ? 'Go to Dashboard' : 'Join Our Community';
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Foundation raiser | Faith, Friendship, Growth & Purpose</title>
+    <title>Foundation Raiser | Faith, Friendship, Growth & Purpose</title>
 
     <meta name="description"
-          content="Foundation raiser is a Christian youth community helping young people aged 13–19 discover purpose, build meaningful friendships and grow in faith.">
+          content="Foundation Raiser is a Christian youth community helping young people aged 13–19 discover purpose, build meaningful friendships and grow in faith.">
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css"
           rel="stylesheet">
@@ -62,10 +69,10 @@ $joinText = $isLoggedIn ? 'Go to Dashboard' : 'Join Our Community';
            href="index.php">
 
             <img src="assets/images/logo.png"
-                 alt="Foundation raiser logo"
+                 alt="Foundation Raiser logo"
                  style="width:58px; height:58px; object-fit:contain;">
 
-            <span>Foundation <span class="brand-light">raiser</span></span>
+            <span>Foundation <span class="brand-light">Raiser</span></span>
         </a>
 
         <button class="navbar-toggler" type="button"
@@ -98,7 +105,7 @@ $joinText = $isLoggedIn ? 'Go to Dashboard' : 'Join Our Community';
                 </li>
 
                 <li class="nav-item">
-                    <a class="nav-link" href="pages/resources.php">Resources</a>
+                    <a class="nav-link" href="pages/resource-library.php">Resources</a>
                 </li>
 
                 <?php if ($isLoggedIn): ?>
@@ -153,7 +160,7 @@ $joinText = $isLoggedIn ? 'Go to Dashboard' : 'Join Our Community';
                 <p class="hero-description">
                     Every young person deserves a place to belong, people
                     who believe in them and opportunities to grow.
-                    At Foundation raiser, we are building a community
+                    At Foundation Raiser, we are building a community
                     where young people can strengthen their faith,
                     discover their gifts and become all God created
                     them to be.
@@ -228,7 +235,7 @@ $joinText = $isLoggedIn ? 'Go to Dashboard' : 'Join Our Community';
                     their potential and grow in their relationship with God.
                 </p>
 
-                <img src="assets/images/Community.JPEG"
+                <img src="assets/images/community.JPEG"
                      alt="Young people coming together in community"
                      class="home-community-image">
 
@@ -418,7 +425,7 @@ $joinText = $isLoggedIn ? 'Go to Dashboard' : 'Join Our Community';
                         their strengths, build confidence and develop
                         useful life skills.
                     </p>
-                    <a href="pages/resources.php">Explore resources →</a>
+                    <a href="pages/resource-library.php">Explore resources →</a>
                 </div>
             </div>
 
@@ -448,7 +455,7 @@ $joinText = $isLoggedIn ? 'Go to Dashboard' : 'Join Our Community';
                     <h3>Join the community</h3>
                     <p>
                         Register and take your first step towards
-                        becoming part of Foundation raiser.
+                        becoming part of Foundation Raiser.
                     </p>
                 </div>
             </div>
@@ -502,7 +509,7 @@ $joinText = $isLoggedIn ? 'Go to Dashboard' : 'Join Our Community';
             </div>
 
             <div class="col-lg-5 text-lg-end">
-                <a href="pages/resources.php" class="btn btn-outline-brand btn-lg">
+                <a href="pages/resource-library.php" class="btn btn-outline-brand btn-lg">
                     Explore Our Resources
                 </a>
             </div>
@@ -547,10 +554,10 @@ $joinText = $isLoggedIn ? 'Go to Dashboard' : 'Join Our Community';
                    class="footer-brand d-flex align-items-center gap-2">
 
                     <img src="assets/images/logo.png"
-                         alt="Foundation raiser logo"
+                         alt="Foundation Raiser logo"
                          style="width:55px; height:55px; object-fit:contain;">
 
-                    <span>Foundation raiser</span>
+                    <span>Foundation Raiser</span>
                 </a>
 
                 <p class="footer-description">
@@ -569,7 +576,7 @@ $joinText = $isLoggedIn ? 'Go to Dashboard' : 'Join Our Community';
             <div class="col-6 col-lg-2">
                 <h4>Community</h4>
                 <a href="pages/mentorship.php">Mentorship</a>
-                <a href="pages/resources.php">Resources</a>
+                <a href="pages/resource-library.php">Resources</a>
                 <a href="register.php">Join Us</a>
             </div>
 
@@ -583,7 +590,7 @@ $joinText = $isLoggedIn ? 'Go to Dashboard' : 'Join Our Community';
 
         <div class="footer-bottom">
             <p>
-                &copy; <?php echo date('Y'); ?> Foundation raiser.
+                &copy; <?php echo date('Y'); ?> Foundation Raiser.
                 All rights reserved.
             </p>
 

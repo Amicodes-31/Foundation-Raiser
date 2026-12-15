@@ -4,7 +4,40 @@ session_start();
 
 require_once "../config/database.php";
 
-// Verify administrator login
+/*
+==========================================
+HELPER FUNCTIONS
+==========================================
+*/
+
+function e($value)
+{
+    return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
+}
+
+function isAtLeast25($dateOfBirth)
+{
+    if (empty($dateOfBirth)) {
+        return false;
+    }
+
+    try {
+        $dob = new DateTime($dateOfBirth);
+        $today = new DateTime('today');
+
+        return $dob <= $today && $dob->diff($today)->y >= 25;
+
+    } catch (Throwable $e) {
+        return false;
+    }
+}
+
+/*
+==========================================
+VERIFY ADMINISTRATOR ACCESS
+==========================================
+*/
+
 if (!isset($_SESSION['user_id'])) {
     header("Location: ../login.php");
     exit;
@@ -13,34 +46,58 @@ if (!isset($_SESSION['user_id'])) {
 $admin_id = (int) $_SESSION['user_id'];
 
 $stmt = $conn->prepare(
-    "SELECT role FROM users WHERE id = ? LIMIT 1"
+    "SELECT role, account_status
+     FROM users
+     WHERE id = ?
+     LIMIT 1"
 );
+
 $stmt->bind_param("i", $admin_id);
 $stmt->execute();
+
 $admin = $stmt->get_result()->fetch_assoc();
 $stmt->close();
 
-if (!$admin || $admin['role'] !== 'admin') {
+if (
+    !$admin ||
+    $admin['role'] !== 'admin' ||
+    $admin['account_status'] !== 'active'
+) {
     http_response_code(403);
     exit("Access denied.");
 }
 
-// Create CSRF token
-if (empty($_SESSION['csrf_token'])) {
+/*
+==========================================
+CREATE CSRF TOKEN
+==========================================
+*/
+
+if (
+    !isset($_SESSION['csrf_token']) ||
+    !is_string($_SESSION['csrf_token'])
+) {
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 }
 
 $message = "";
 $error = "";
 
-// Process form submissions
+/*
+==========================================
+PROCESS FORM SUBMISSIONS
+==========================================
+*/
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $token = $_POST['csrf_token'] ?? "";
+    $sessionToken = $_SESSION['csrf_token'] ?? "";
 
     if (
-        !isset($_SESSION['csrf_token']) ||
-        !hash_equals($_SESSION['csrf_token'], $token)
+        !is_string($token) ||
+        !is_string($sessionToken) ||
+        !hash_equals($sessionToken, $token)
     ) {
         $error = "Invalid security token. Please refresh the page.";
 
@@ -71,9 +128,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $end = DateTime::createFromFormat('!Y-m-d', $end_date);
 
             if ($group_name === "" || strlen($group_name) > 150) {
+
                 $error = "Please enter a valid group name.";
 
-            } elseif (!$mentor_id) {
+            } elseif (!$mentor_id || $mentor_id < 1) {
+
                 $error = "Please select an approved mentor.";
 
             } elseif (
@@ -82,59 +141,98 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 !$end ||
                 $end->format('Y-m-d') !== $end_date
             ) {
+
                 $error = "Please enter valid programme dates.";
 
             } elseif ($end < $start) {
+
                 $error = "The end date cannot be earlier than the start date.";
 
             } else {
 
-                $check = $conn->prepare(
-                    "SELECT u.id
-                     FROM users u
-                     INNER JOIN mentor_profiles mp ON mp.user_id = u.id
-                     WHERE u.id = ?
-                     AND u.role = 'mentor'
-                     AND u.account_status = 'active'
-                     AND mp.screening_status = 'approved'
-                     LIMIT 1"
-                );
+                $transactionStarted = false;
 
-                $check->bind_param("i", $mentor_id);
-                $check->execute();
+                try {
 
-                $approved_mentor = $check->get_result()->fetch_assoc();
-                $check->close();
+                    $conn->begin_transaction();
+                    $transactionStarted = true;
 
-                if (!$approved_mentor) {
-                    $error = "The selected mentor is not approved or active.";
+                    // Lock and verify the selected mentor.
+                    $check = $conn->prepare(
+                        "SELECT u.id, u.date_of_birth
+                         FROM users u
+                         INNER JOIN mentor_profiles mp
+                         ON mp.user_id = u.id
+                         WHERE u.id = ?
+                         AND u.role = 'mentor'
+                         AND u.account_status = 'active'
+                         AND mp.screening_status = 'approved'
+                         LIMIT 1
+                         FOR UPDATE"
+                    );
 
-                } else {
+                    $check->bind_param("i", $mentor_id);
+                    $check->execute();
 
-                    try {
+                    $approved_mentor = $check->get_result()->fetch_assoc();
+                    $check->close();
 
-                        $stmt = $conn->prepare(
-                            "INSERT INTO mentorship_groups
-                            (group_name, mentor_id, start_date, end_date, group_status)
-                            VALUES (?, ?, ?, ?, 'planned')"
+                    if (!$approved_mentor) {
+
+                        throw new Exception(
+                            "The selected mentor is not approved or active."
                         );
 
-                        $stmt->bind_param(
-                            "siss",
-                            $group_name,
-                            $mentor_id,
-                            $start_date,
-                            $end_date
-                        );
-
-                        $stmt->execute();
-                        $stmt->close();
-
-                        $message = "Mentorship group created successfully.";
-
-                    } catch (Throwable $e) {
-                        $error = "The group could not be created. Please try again.";
                     }
+
+                    if (!isAtLeast25($approved_mentor['date_of_birth'])) {
+
+                        throw new Exception(
+                            "The selected mentor must be at least 25 years old."
+                        );
+
+                    }
+
+                    // Create the group.
+                    $stmt = $conn->prepare(
+                        "INSERT INTO mentorship_groups
+                        (group_name, mentor_id, start_date, end_date, group_status)
+                        VALUES (?, ?, ?, ?, 'planned')"
+                    );
+
+                    $stmt->bind_param(
+                        "siss",
+                        $group_name,
+                        $mentor_id,
+                        $start_date,
+                        $end_date
+                    );
+
+                    $stmt->execute();
+                    $stmt->close();
+
+                    $conn->commit();
+                    $transactionStarted = false;
+
+                    $message = "Mentorship group created successfully.";
+
+                } catch (Exception $e) {
+
+                    if ($transactionStarted) {
+                        $conn->rollback();
+                    }
+
+                    $error = $e->getMessage();
+
+                } catch (Throwable $e) {
+
+                    if ($transactionStarted) {
+                        $conn->rollback();
+                    }
+
+                    error_log("Group creation error: " . $e->getMessage());
+
+                    $error = "The group could not be created. Please try again.";
                 }
             }
 
@@ -158,18 +256,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 FILTER_VALIDATE_INT
             );
 
-            if (!$group_id || !$member_id) {
+            if (
+                !$group_id || $group_id < 1 ||
+                !$member_id || $member_id < 1
+            ) {
+
                 $error = "Please select a group and a member.";
 
             } else {
 
+                $transactionStarted = false;
+
                 try {
 
                     $conn->begin_transaction();
+                    $transactionStarted = true;
 
-                    // Lock and verify the selected group
+                    /*
+                    Lock and verify the selected group.
+                    */
+
                     $group_check = $conn->prepare(
-                        "SELECT id, group_status
+                        "SELECT id, mentor_id, group_status
                          FROM mentorship_groups
                          WHERE id = ?
                          FOR UPDATE"
@@ -189,12 +297,61 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             true
                         )
                     ) {
+
                         throw new Exception(
                             "This group is unavailable for member assignment."
                         );
+
                     }
 
-                    // Lock and verify the member's account
+                    /*
+                    Verify that the group's mentor is still approved,
+                    active and at least 25 years old.
+                    */
+
+                    $mentor_check = $conn->prepare(
+                        "SELECT u.id, u.date_of_birth
+                         FROM users u
+                         INNER JOIN mentor_profiles mp
+                         ON mp.user_id = u.id
+                         WHERE u.id = ?
+                         AND u.role = 'mentor'
+                         AND u.account_status = 'active'
+                         AND mp.screening_status = 'approved'
+                         LIMIT 1
+                         FOR UPDATE"
+                    );
+
+                    $mentor_check->bind_param(
+                        "i",
+                        $selected_group['mentor_id']
+                    );
+
+                    $mentor_check->execute();
+
+                    $group_mentor = $mentor_check->get_result()->fetch_assoc();
+                    $mentor_check->close();
+
+                    if (!$group_mentor) {
+
+                        throw new Exception(
+                            "This group does not currently have an active, approved mentor."
+                        );
+
+                    }
+
+                    if (!isAtLeast25($group_mentor['date_of_birth'])) {
+
+                        throw new Exception(
+                            "The group's mentor must be at least 25 years old."
+                        );
+
+                    }
+
+                    /*
+                    Lock and verify the member's account.
+                    */
+
                     $member_check = $conn->prepare(
                         "SELECT id, date_of_birth
                          FROM users
@@ -211,24 +368,42 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $member_check->close();
 
                     if (!$selected_member) {
+
                         throw new Exception(
                             "This member does not have an active account."
                         );
+
                     }
 
-                    // Verify member's age
+                    /*
+                    Verify member's age.
+                    */
+
+                    if (empty($selected_member['date_of_birth'])) {
+
+                        throw new Exception(
+                            "This member's date of birth is missing."
+                        );
+
+                    }
+
                     $dob = new DateTime($selected_member['date_of_birth']);
                     $today = new DateTime('today');
 
                     $age = $dob->diff($today)->y;
 
                     if ($dob > $today || $age < 13 || $age > 19) {
+
                         throw new Exception(
                             "Only members aged 13 to 19 can be assigned."
                         );
+
                     }
 
-                    // Under-18 members must have verified guardian consent
+                    /*
+                    Under-18 members must have verified guardian consent.
+                    */
+
                     if ($age < 18) {
 
                         $consent_check = $conn->prepare(
@@ -248,13 +423,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             !$consent ||
                             $consent['consent_status'] !== 'verified'
                         ) {
+
                             throw new Exception(
                                 "This member cannot be assigned until guardian consent has been verified."
                             );
+
                         }
                     }
 
-                    // Prevent assignment to another unfinished group
+                    /*
+                    Prevent assignment to another unfinished group.
+                    */
+
                     $existing_check = $conn->prepare(
                         "SELECT gm.id
                          FROM group_members gm
@@ -273,32 +453,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $existing_check->close();
 
                     if ($existing_assignment) {
+
                         throw new Exception(
                             "This member is already assigned to an unfinished mentorship group."
                         );
+
                     }
 
-                    // Check group capacity: maximum five active members
-                    $capacity_check = $conn->prepare(
-                        "SELECT COUNT(*) AS total
-                         FROM group_members
-                         WHERE group_id = ?
-                         AND membership_status = 'active'"
-                    );
+                    /*
+                    NO FIXED GROUP CAPACITY.
 
-                    $capacity_check->bind_param("i", $group_id);
-                    $capacity_check->execute();
+                    Groups can have 2, 5, 10 or more members.
+                    There is no maximum number of members.
+                    */
 
-                    $capacity = $capacity_check->get_result()->fetch_assoc();
-                    $capacity_check->close();
+                    /*
+                    Add the member to the group.
+                    */
 
-                    if ((int) $capacity['total'] >= 5) {
-                        throw new Exception(
-                            "This group has reached its maximum capacity of five members."
-                        );
-                    }
-
-                    // Add member to the group
                     $insert = $conn->prepare(
                         "INSERT INTO group_members
                         (group_id, member_id, membership_status)
@@ -310,21 +482,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $insert->close();
 
                     $conn->commit();
+                    $transactionStarted = false;
 
                     $message = "Member successfully assigned to the mentorship group.";
 
+                } catch (Exception $e) {
+
+                    if ($transactionStarted) {
+                        $conn->rollback();
+                    }
+
+                    $error = $e->getMessage();
+
                 } catch (Throwable $e) {
 
-                    $conn->rollback();
+                    if ($transactionStarted) {
+                        $conn->rollback();
+                    }
 
-                    $error = $e instanceof Exception
-                        ? $e->getMessage()
-                        : "Member assignment failed. Please try again.";
+                    error_log("Member assignment error: " . $e->getMessage());
+
+                    $error = "Member assignment failed. Please try again.";
                 }
             }
 
         } else {
+
             $error = "Invalid form submission.";
+
         }
     }
 }
@@ -387,6 +572,18 @@ $groups = $conn->query(
      ORDER BY mg.id DESC"
 );
 
+/*
+Check whether the page queries succeeded.
+*/
+
+if (!$mentors || !$available_groups || !$members || !$groups) {
+
+    error_log("Group management page query failed: " . $conn->error);
+
+    http_response_code(500);
+    exit("Unable to load group management information. Please try again.");
+}
+
 ?>
 
 <!DOCTYPE html>
@@ -397,12 +594,12 @@ $groups = $conn->query(
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Mentorship Groups | Foundation raiser</title>
+    <title>Mentorship Groups | Foundation Raiser</title>
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css"
           rel="stylesheet">
 
-    <link rel="stylesheet" href="../assets/css/style.css">
+    <link rel="stylesheet" href="../assets/css/styles.css">
 
 </head>
 
@@ -412,7 +609,7 @@ $groups = $conn->query(
      style="background-color: #203A31;">
 
     <span class="navbar-brand fw-bold">
-        Foundation raiser | Groups
+        Foundation Raiser | Groups
     </span>
 
     <a href="dashboard.php" class="btn btn-outline-light btn-sm">
@@ -430,15 +627,19 @@ $groups = $conn->query(
     </p>
 
     <?php if ($message !== ""): ?>
+
         <div class="alert alert-success">
-            <?= htmlspecialchars($message, ENT_QUOTES, 'UTF-8') ?>
+            <?= e($message) ?>
         </div>
+
     <?php endif; ?>
 
     <?php if ($error !== ""): ?>
+
         <div class="alert alert-danger">
-            <?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?>
+            <?= e($error) ?>
         </div>
+
     <?php endif; ?>
 
 
@@ -453,54 +654,75 @@ $groups = $conn->query(
             <form method="POST">
 
                 <input type="hidden" name="csrf_token"
-                       value="<?= htmlspecialchars($_SESSION['csrf_token'], ENT_QUOTES, 'UTF-8') ?>">
+                       value="<?= e($_SESSION['csrf_token']) ?>">
 
                 <input type="hidden" name="action" value="create_group">
 
                 <div class="mb-3">
+
                     <label class="form-label">Group Name</label>
 
-                    <input type="text" name="group_name"
-                           class="form-control" maxlength="150" required>
+                    <input type="text"
+                           name="group_name"
+                           class="form-control"
+                           maxlength="150"
+                           required>
+
                 </div>
 
                 <div class="mb-3">
+
                     <label class="form-label">Select Approved Mentor</label>
 
                     <select name="mentor_id" class="form-select" required>
+
                         <option value="">Choose a mentor</option>
 
                         <?php while ($mentor = $mentors->fetch_assoc()): ?>
+
                             <option value="<?= (int) $mentor['id'] ?>">
-                                <?= htmlspecialchars(
-                                    $mentor['first_name'] . " " . $mentor['last_name'],
-                                    ENT_QUOTES,
-                                    'UTF-8'
+
+                                <?= e(
+                                    $mentor['first_name'] . " " . $mentor['last_name']
                                 ) ?>
+
                             </option>
+
                         <?php endwhile; ?>
 
                     </select>
+
                 </div>
 
                 <div class="row">
 
                     <div class="col-md-6 mb-3">
+
                         <label class="form-label">Start Date</label>
-                        <input type="date" name="start_date"
-                               class="form-control" required>
+
+                        <input type="date"
+                               name="start_date"
+                               class="form-control"
+                               required>
+
                     </div>
 
                     <div class="col-md-6 mb-3">
+
                         <label class="form-label">End Date</label>
-                        <input type="date" name="end_date"
-                               class="form-control" required>
+
+                        <input type="date"
+                               name="end_date"
+                               class="form-control"
+                               required>
+
                     </div>
 
                 </div>
 
                 <div class="alert alert-info small">
                     Newly created groups will have a planned status.
+                    There is no fixed minimum or maximum group size.
                 </div>
 
                 <button type="submit" class="btn btn-brand">
@@ -535,7 +757,7 @@ $groups = $conn->query(
             <form method="POST">
 
                 <input type="hidden" name="csrf_token"
-                       value="<?= htmlspecialchars($_SESSION['csrf_token'], ENT_QUOTES, 'UTF-8') ?>">
+                       value="<?= e($_SESSION['csrf_token']) ?>">
 
                 <input type="hidden" name="action" value="assign_member">
 
@@ -550,11 +772,9 @@ $groups = $conn->query(
                         <?php while ($group_option = $available_groups->fetch_assoc()): ?>
 
                             <option value="<?= (int) $group_option['id'] ?>">
-                                <?= htmlspecialchars(
-                                    $group_option['group_name'],
-                                    ENT_QUOTES,
-                                    'UTF-8'
-                                ) ?>
+
+                                <?= e($group_option['group_name']) ?>
+
                             </option>
 
                         <?php endwhile; ?>
@@ -574,11 +794,11 @@ $groups = $conn->query(
                         <?php while ($member = $members->fetch_assoc()): ?>
 
                             <option value="<?= (int) $member['id'] ?>">
-                                <?= htmlspecialchars(
-                                    $member['first_name'] . " " . $member['last_name'],
-                                    ENT_QUOTES,
-                                    'UTF-8'
+
+                                <?= e(
+                                    $member['first_name'] . " " . $member['last_name']
                                 ) ?>
+
                             </option>
 
                         <?php endwhile; ?>
@@ -588,8 +808,11 @@ $groups = $conn->query(
                 </div>
 
                 <div class="alert alert-info small">
-                    Each group can have up to five active members.
-                    Members under 18 must have verified guardian consent.
+
+                    Groups can have any number of members. There is no fixed
+                    group capacity limit. Members under 18 must have verified
+                    guardian consent before assignment.
+
                 </div>
 
                 <button type="submit" class="btn btn-brand">
@@ -622,11 +845,13 @@ $groups = $conn->query(
                 <thead class="table-light">
 
                     <tr>
+
                         <th>Group Name</th>
                         <th>Assigned Mentor</th>
                         <th>Start Date</th>
                         <th>End Date</th>
                         <th>Status</th>
+
                     </tr>
 
                 </thead>
@@ -640,51 +865,55 @@ $groups = $conn->query(
                             <tr>
 
                                 <td>
-                                    <?= htmlspecialchars($group['group_name'], ENT_QUOTES, 'UTF-8') ?>
+                                    <?= e($group['group_name']) ?>
                                 </td>
 
                                 <td>
-                                    <?= htmlspecialchars(
-                                        $group['first_name'] . " " . $group['last_name'],
-                                        ENT_QUOTES,
-                                        'UTF-8'
+                                    <?= e(
+                                        $group['first_name'] . " " . $group['last_name']
                                     ) ?>
                                 </td>
 
                                 <td>
-                                    <?= htmlspecialchars($group['start_date'], ENT_QUOTES, 'UTF-8') ?>
+                                    <?= e($group['start_date']) ?>
                                 </td>
 
                                 <td>
-                                    <?= htmlspecialchars($group['end_date'], ENT_QUOTES, 'UTF-8') ?>
+                                    <?= e($group['end_date']) ?>
                                 </td>
 
                                 <td>
+
                                     <span class="badge bg-secondary">
-                                        <?= htmlspecialchars(
-                                            ucfirst($group['group_status']),
-                                            ENT_QUOTES,
-                                            'UTF-8'
-                                        ) ?>
+
+                                        <?= e(ucfirst($group['group_status'])) ?>
+
                                     </span>
+
                                 </td>
 
                             </tr>
 
                             <?php
-                            // Fetch members belonging to this group
+                            // Fetch members belonging to this group.
+
                             $group_id_for_members = (int) $group['id'];
 
                             $assigned = $conn->prepare(
                                 "SELECT u.first_name, u.last_name,
                                         gm.membership_status
                                  FROM group_members gm
-                                 INNER JOIN users u ON u.id = gm.member_id
+                                 INNER JOIN users u
+                                 ON u.id = gm.member_id
                                  WHERE gm.group_id = ?
                                  ORDER BY u.first_name ASC"
                             );
 
-                            $assigned->bind_param("i", $group_id_for_members);
+                            $assigned->bind_param(
+                                "i",
+                                $group_id_for_members
+                            );
+
                             $assigned->execute();
 
                             $assigned_members = $assigned->get_result();
@@ -700,23 +929,25 @@ $groups = $conn->query(
 
                                         <ul class="mb-0 mt-2">
 
-                                            <?php while ($assigned_member = $assigned_members->fetch_assoc()): ?>
+                                            <?php while (
+                                                $assigned_member = $assigned_members->fetch_assoc()
+                                            ): ?>
 
                                                 <li>
-                                                    <?= htmlspecialchars(
+
+                                                    <?= e(
                                                         $assigned_member['first_name'] . " " .
-                                                        $assigned_member['last_name'],
-                                                        ENT_QUOTES,
-                                                        'UTF-8'
+                                                        $assigned_member['last_name']
                                                     ) ?>
 
                                                     <small class="text-muted">
-                                                        (<?= htmlspecialchars(
-                                                            $assigned_member['membership_status'],
-                                                            ENT_QUOTES,
-                                                            'UTF-8'
+
+                                                        (<?= e(
+                                                            $assigned_member['membership_status']
                                                         ) ?>)
+
                                                     </small>
+
                                                 </li>
 
                                             <?php endwhile; ?>
@@ -742,9 +973,13 @@ $groups = $conn->query(
                     <?php else: ?>
 
                         <tr>
+
                             <td colspan="5" class="text-center text-muted py-4">
+
                                 No mentorship groups have been created yet.
+
                             </td>
+
                         </tr>
 
                     <?php endif; ?>

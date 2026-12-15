@@ -1,3 +1,4 @@
+
 <?php
 session_start();
 
@@ -5,12 +6,16 @@ $isLoggedIn = isset($_SESSION['user_id']);
 $dashboardLink = '';
 
 if ($isLoggedIn) {
-    if ($_SESSION['role'] === 'admin') {
+    $role = $_SESSION['role'] ?? '';
+
+    if ($role === 'admin') {
         $dashboardLink = '../admin/dashboard.php';
-    } elseif ($_SESSION['role'] === 'mentor') {
+    } elseif ($role === 'mentor') {
         $dashboardLink = '../mentors/dashboard.php';
-    } else {
+    } elseif ($role === 'member') {
         $dashboardLink = '../members/dashboard.php';
+    } else {
+        $isLoggedIn = false;
     }
 }
 ?>
@@ -21,9 +26,9 @@ if ($isLoggedIn) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Our Programs | Foundation raiser</title>
+    <title>Our Programs | Foundation Raiser</title>
 
-    <meta name="description" content="Explore the faith, mentorship, personal development and leadership programmes offered by Foundation raiser.">
+    <meta name="description" content="Explore the faith, mentorship, personal development and leadership programmes offered by Foundation Raiser.">
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
 
@@ -62,8 +67,8 @@ if ($isLoggedIn) {
     <div class="container">
 
         <a class="navbar-brand d-flex align-items-center gap-2 fw-bold" href="../index.php">
-            <img src="../assets/images/logo.png" alt="Foundation raiser logo" class="site-logo">
-            <span>Foundation raiser</span>
+            <img src="../assets/images/logo.png" alt="Foundation Raiser logo" class="site-logo">
+            <span>Foundation Raiser</span>
         </a>
 
         <button class="navbar-toggler" type="button"
@@ -91,7 +96,7 @@ if ($isLoggedIn) {
                 </li>
 
                 <li class="nav-item">
-                    <a class="nav-link" href="resources.php">Resources</a>
+                    <a class="nav-link" href="resource-library.php">Resources</a>
                 </li>
 
                 <li class="nav-item">
@@ -101,7 +106,8 @@ if ($isLoggedIn) {
                 <?php if ($isLoggedIn): ?>
 
                     <li class="nav-item">
-                        <a class="btn btn-brand ms-lg-2" href="<?php echo htmlspecialchars($dashboardLink); ?>">
+                        <a class="btn btn-brand ms-lg-2"
+                           href="<?php echo htmlspecialchars($dashboardLink, ENT_QUOTES, 'UTF-8'); ?>">
                             My Dashboard
                         </a>
                     </li>
@@ -160,7 +166,7 @@ if ($isLoggedIn) {
                 <h2>Growth That Goes Beyond Information</h2>
 
                 <p>
-                    At Foundation raiser, we believe young people
+                    At Foundation Raiser, we believe young people
                     need more than advice. They need encouragement,
                     positive relationships, practical guidance and
                     an environment where they can grow.
@@ -176,7 +182,7 @@ if ($isLoggedIn) {
             <div class="col-lg-6">
 
                 <img
-                    src="../assets/images/Programs.JPEG"
+                    src="../assets/images/programs.JPEG"
                     alt="Foundation Raiser programmes and activities"
                     class="program-image"
                 >
@@ -215,7 +221,7 @@ if ($isLoggedIn) {
             </p>
 
             <img
-                src="../assets/images/Faith-growth.JPEG"
+                src="../assets/images/faith-growth.JPEG"
                 alt="Faith development and personal growth"
                 class="faith-growth-image mt-4"
             >
@@ -396,9 +402,13 @@ if ($isLoggedIn) {
         </div>
 
         <p class="pilot-disclaimer text-center mt-4">
-            Each group is planned to have five young participants.
-            Implementation is subject to safeguarding readiness
-            and mentor availability.
+            The initial pilot is planned for 10 young participants
+            across two mentorship groups, with five participants
+            per group. This is a starting arrangement, not a
+            permanent group-size limit. Future group sizes may
+            vary according to programme needs, mentor availability
+            and safeguarding capacity. Implementation is subject
+            to safeguarding readiness and mentor availability.
         </p>
 
     </div>
@@ -432,16 +442,16 @@ if ($isLoggedIn) {
     <div class="container text-center">
 
         <img src="../assets/images/logo.png"
-             alt="Foundation raiser logo"
+             alt="Foundation Raiser logo"
              class="footer-logo mb-3">
 
-        <h3>Foundation raiser</h3>
+        <h3>Foundation Raiser</h3>
 
         <p>Faith. Friendship. Growth. Purpose.</p>
 
         <p>
             &copy; <?php echo date('Y'); ?>
-            Foundation raiser. All rights reserved.
+            Foundation Raiser. All rights reserved.
         </p>
 
     </div>

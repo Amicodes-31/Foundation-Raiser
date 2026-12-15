@@ -1,3 +1,29 @@
+
+<?php
+session_start();
+
+// Check login status and recognised user role.
+$allowedRoles = ['admin', 'mentor', 'member'];
+
+$userRole = $_SESSION['role'] ?? '';
+
+$isLoggedIn = isset($_SESSION['user_id'])
+    && in_array($userRole, $allowedRoles, true);
+
+$dashboardLink = '../members/dashboard.php';
+
+if ($isLoggedIn) {
+    if ($userRole === 'admin') {
+        $dashboardLink = '../admin/dashboard.php';
+    } elseif ($userRole === 'mentor') {
+        $dashboardLink = '../mentors/dashboard.php';
+    }
+}
+
+$joinLink = $isLoggedIn ? $dashboardLink : '../register.php';
+$joinText = $isLoggedIn ? 'Go to Dashboard' : 'Join Us';
+?>
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -6,10 +32,14 @@
 
     <title>Mentorship | Foundation Raiser</title>
 
-    <meta name="description" content="Discover how Foundation Raiser supports young people through mentorship, continued learning and personal growth.">
+    <meta name="description"
+          content="Discover how Foundation Raiser supports young people through Christian mentorship, continued learning and personal growth.">
 
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="../assets/css/style.css">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css"
+          rel="stylesheet">
+
+    <link rel="stylesheet" href="../assets/css/home.css">
+    <link rel="stylesheet" href="../assets/css/pages.css">
 
     <style>
         .mentorship-image {
@@ -48,11 +78,17 @@
 <body>
 
 <!-- NAVIGATION -->
-<nav class="navbar navbar-expand-lg bg-white px-3 px-lg-5 py-3">
+<nav class="navbar navbar-expand-lg site-navbar sticky-top">
     <div class="container">
 
-        <a class="navbar-brand fw-bold" href="../index.php">
-            Foundation Raiser
+        <a class="navbar-brand brand-name d-flex align-items-center gap-2"
+           href="../index.php">
+
+            <img src="../assets/images/logo.png"
+                 alt="Foundation Raiser logo"
+                 class="site-logo">
+
+            <span>Foundation <span class="brand-light">Raiser</span></span>
         </a>
 
         <button class="navbar-toggler" type="button"
@@ -83,22 +119,39 @@
                 </li>
 
                 <li class="nav-item">
-                    <a class="nav-link" href="resources.php">Resources</a>
+                    <a class="nav-link" href="mentorship.php">Mentorship</a>
                 </li>
 
                 <li class="nav-item">
-                    <a class="nav-link active" href="mentorship.php">Mentorship</a>
+                    <a class="nav-link" href="resource-library.php">Resources</a>
                 </li>
 
-                <li class="nav-item">
-                    <a class="btn btn-brand ms-lg-2" href="../register.php">
-                        Join Us
-                    </a>
-                </li>
+                <?php if ($isLoggedIn): ?>
 
-                <li class="nav-item">
-                    <a class="nav-link" href="../login.php">Login</a>
-                </li>
+                    <li class="nav-item">
+                        <a class="btn btn-brand ms-lg-2"
+                           href="<?php echo htmlspecialchars($dashboardLink, ENT_QUOTES, 'UTF-8'); ?>">
+                            My Dashboard
+                        </a>
+                    </li>
+
+                    <li class="nav-item">
+                        <a class="nav-link" href="../logout.php">Logout</a>
+                    </li>
+
+                <?php else: ?>
+
+                    <li class="nav-item">
+                        <a class="nav-link" href="../login.php">Login</a>
+                    </li>
+
+                    <li class="nav-item">
+                        <a class="btn btn-brand ms-lg-2" href="../register.php">
+                            Join Us
+                        </a>
+                    </li>
+
+                <?php endif; ?>
 
             </ul>
 
@@ -157,7 +210,7 @@
             <div class="col-lg-6">
 
                 <img
-                    src="../assets/images/Mentorship.JPEG"
+                    src="../assets/images/mentorship.JPEG"
                     alt="Mentorship and guidance"
                     class="mentorship-image"
                 >
@@ -203,7 +256,7 @@
             <h2>A Guided Journey of Growth</h2>
 
             <img
-                src="../assets/images/Fellowship.JPEG"
+                src="../assets/images/fellowship.JPEG"
                 alt="Young people learning and growing together in fellowship"
                 class="steps-image"
             >
@@ -219,15 +272,15 @@
                     <h3>01. Apply</h3>
 
                     <p>
-                        Young people submit an application
-                        with the required parent or guardian
-                        consent.
+                        Young people submit an application.
+                        Participants under 18 must have the
+                        required parent or guardian consent
+                        before joining mentorship activities.
                     </p>
 
                 </div>
 
             </div>
-
 
             <div class="col-md-4">
 
@@ -236,15 +289,15 @@
                     <h3>02. Get Connected</h3>
 
                     <p>
-                        Approved participants are placed
-                        into suitable mentorship groups
-                        under approved mentors.
+                        Eligible participants are placed into
+                        suitable mentorship groups under mentors
+                        who have completed screening and received
+                        approval.
                     </p>
 
                 </div>
 
             </div>
-
 
             <div class="col-md-4">
 
@@ -290,7 +343,7 @@
             </p>
 
             <img
-                src="../assets/images/Community.JPEG"
+                src="../assets/images/community.JPEG"
                 alt="Community, connection and personal growth"
                 class="journey-image mt-4"
             >
@@ -303,20 +356,28 @@
 
                 <div class="value-card">
 
-                    <h3>Our Initial Mentorship Cycle</h3>
+                    <h3>Our Initial Mentorship Pilot</h3>
 
                     <p>
-                        Our first structured mentorship pilot
-                        is planned to run for three months,
-                        with weekly online sessions focused
-                        on faith, identity, friendship,
-                        character, personal growth and purpose.
+                        Our proposed initial pilot is planned
+                        to run for three months, with 10 young
+                        participants aged 13–19, two approved
+                        mentors and two mentorship groups
+                        initially planned for five participants
+                        each.
+                    </p>
+
+                    <p>
+                        Weekly online sessions will focus on
+                        faith, identity, friendship, character,
+                        personal growth and purpose. The pilot
+                        will proceed subject to safeguarding
+                        readiness and mentor availability.
                     </p>
 
                 </div>
 
             </div>
-
 
             <div class="col-md-6">
 
@@ -327,7 +388,7 @@
                     <p>
                         Completing a mentorship cycle does not
                         mean leaving Foundation Raiser. Members
-                        remain part of the community and can
+                        can remain part of the community and
                         continue accessing learning resources,
                         participating in activities and exploring
                         future development opportunities.
@@ -336,7 +397,6 @@
                 </div>
 
             </div>
-
 
             <div class="col-md-6">
 
@@ -355,7 +415,6 @@
                 </div>
 
             </div>
-
 
             <div class="col-md-6">
 
@@ -377,29 +436,148 @@
 
         </div>
 
+        <div class="value-card mt-4">
+
+            <h3>Room for Different Group Sizes</h3>
+
+            <p>
+                The initial pilot provides a starting structure,
+                not a permanent group-size restriction. Future
+                mentorship groups may have different numbers
+                of participants depending on programme needs,
+                mentor availability and safeguarding capacity.
+            </p>
+
+        </div>
+
     </div>
 
 </section>
 
 
-<!-- SAFEGUARDING -->
+<!-- MENTOR SELECTION AND SAFEGUARDING -->
 <section class="values-section">
+
+    <div class="container">
+
+        <div class="text-center mb-5">
+
+            <p class="section-label">
+                OUR COMMITMENT
+            </p>
+
+            <h2>Safety Comes First.</h2>
+
+            <p class="section-description">
+                The wellbeing of every young person matters.
+                We are committed to responsible mentor selection,
+                appropriate screening, parent or guardian consent
+                and supervised communication.
+            </p>
+
+        </div>
+
+        <div class="row g-4">
+
+            <div class="col-md-6">
+
+                <div class="value-card">
+
+                    <h3>Intentional Mentor Selection</h3>
+
+                    <p>
+                        Mentors are not selected randomly.
+                        We prioritise people who are personally
+                        known, trusted and considered suitable
+                        to guide young people.
+                    </p>
+
+                </div>
+
+            </div>
+
+            <div class="col-md-6">
+
+                <div class="value-card">
+
+                    <h3>Mentor Eligibility</h3>
+
+                    <p>
+                        Prospective mentors must be at least
+                        25 years old. They must complete the
+                        required screening process and receive
+                        approval before being assigned to
+                        young participants.
+                    </p>
+
+                </div>
+
+            </div>
+
+            <div class="col-md-6">
+
+                <div class="value-card">
+
+                    <h3>Parent and Guardian Consent</h3>
+
+                    <p>
+                        Appropriate parent or guardian consent
+                        is required for participants under
+                        18 before they are assigned to
+                        mentorship groups.
+                    </p>
+
+                </div>
+
+            </div>
+
+            <div class="col-md-6">
+
+                <div class="value-card">
+
+                    <h3>Responsible Communication</h3>
+
+                    <p>
+                        Mentorship activities are intended
+                        to take place through supervised
+                        online sessions, with clear conduct
+                        expectations and appropriate
+                        communication boundaries.
+                    </p>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</section>
+
+
+<!-- CALL TO ACTION -->
+<section class="join-section section-padding">
 
     <div class="container text-center">
 
-        <p class="section-label">
-            OUR COMMITMENT
+        <span class="section-tag light-tag">
+            YOUR JOURNEY MATTERS
+        </span>
+
+        <h2>There is room for you to grow.</h2>
+
+        <p>
+            Be part of a community where faith, friendship,
+            growth and purpose matter.
         </p>
 
-        <h2>Safety Comes First.</h2>
+        <a href="<?php echo htmlspecialchars($joinLink, ENT_QUOTES, 'UTF-8'); ?>"
+           class="btn btn-light btn-lg">
 
-        <p class="section-description">
-            The wellbeing of every young person matters.
-            Our mentorship programme will operate with
-            parent or guardian consent, appropriate mentor
-            screening, clear conduct guidelines and
-            supervised communication.
-        </p>
+            <?php echo htmlspecialchars($joinText, ENT_QUOTES, 'UTF-8'); ?>
+
+        </a>
 
     </div>
 
@@ -409,16 +587,71 @@
 <!-- FOOTER -->
 <footer class="site-footer">
 
-    <div class="container text-center">
+    <div class="container">
 
-        <h3>Foundation Raiser</h3>
+        <div class="row g-4">
 
-        <p>Faith. Friendship. Growth. Purpose.</p>
+            <div class="col-lg-5">
 
-        <p>
-            &copy; 2026 Foundation Raiser.
-            All rights reserved.
-        </p>
+                <a href="../index.php"
+                   class="footer-brand d-flex align-items-center gap-2">
+
+                    <img src="../assets/images/logo.png"
+                         alt="Foundation Raiser logo"
+                         class="footer-logo">
+
+                    <span>Foundation Raiser</span>
+
+                </a>
+
+                <p class="footer-description">
+                    A Christian youth community creating room
+                    for faith, friendship, growth and purpose.
+                </p>
+
+            </div>
+
+            <div class="col-6 col-lg-2">
+
+                <h4>Explore</h4>
+
+                <a href="../index.php">Home</a>
+                <a href="about.php">About Us</a>
+                <a href="programs.php">Programs</a>
+
+            </div>
+
+            <div class="col-6 col-lg-2">
+
+                <h4>Community</h4>
+
+                <a href="mentorship.php">Mentorship</a>
+                <a href="resource-library.php">Resources</a>
+                <a href="../register.php">Join Us</a>
+
+            </div>
+
+            <div class="col-lg-3">
+
+                <h4>Your Account</h4>
+
+                <a href="../login.php">Login</a>
+                <a href="../mentor-register.php">Apply as a Mentor</a>
+
+            </div>
+
+        </div>
+
+        <div class="footer-bottom">
+
+            <p>
+                &copy; <?php echo date('Y'); ?> Foundation Raiser.
+                All rights reserved.
+            </p>
+
+            <p>Faith. Friendship. Growth. Purpose.</p>
+
+        </div>
 
     </div>
 

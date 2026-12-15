@@ -3,27 +3,54 @@
 session_start();
 
 require_once __DIR__ . "/../config/database.php";
+
+function escape($value) {
+    return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
+}
+
+function formatDate($date) {
+    if (empty($date)) {
+        return 'Not yet set';
+    }
+
+    $timestamp = strtotime($date);
+
+    return $timestamp !== false
+        ? date('d F Y', $timestamp)
+        : 'Not available';
+}
+
 // Check whether the user is logged in
 if (!isset($_SESSION['user_id'])) {
     header("Location: ../login.php");
     exit;
 }
 
-// Get logged-in user details
 $user_id = (int) $_SESSION['user_id'];
 
-$stmt = $conn->prepare(
-    "SELECT first_name, last_name, email, role, account_status
-     FROM users
-     WHERE id = ?
-     LIMIT 1"
-);
+// Get logged-in user details
+try {
 
-$stmt->bind_param("i", $user_id);
-$stmt->execute();
+    $stmt = $conn->prepare(
+        "SELECT first_name, last_name, email, role, account_status
+         FROM users
+         WHERE id = ?
+         LIMIT 1"
+    );
 
-$user = $stmt->get_result()->fetch_assoc();
-$stmt->close();
+    $stmt->bind_param("i", $user_id);
+    $stmt->execute();
+
+    $user = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+
+} catch (Throwable $e) {
+
+    error_log("Member dashboard account error: " . $e->getMessage());
+
+    http_response_code(500);
+    exit("Unable to load your dashboard. Please try again later.");
+}
 
 // Verify active member account
 if (
@@ -31,7 +58,7 @@ if (
     $user['role'] !== 'member' ||
     $user['account_status'] !== 'active'
 ) {
-    session_unset();
+    $_SESSION = [];
     session_destroy();
 
     header("Location: ../login.php");
@@ -39,27 +66,41 @@ if (
 }
 
 // Fetch the member's active mentorship assignment
-$group_stmt = $conn->prepare(
-    "SELECT mg.group_name, mg.start_date, mg.end_date,
-            mg.group_status,
-            mentor.first_name AS mentor_first_name,
-            mentor.last_name AS mentor_last_name
-     FROM group_members gm
-     INNER JOIN mentorship_groups mg
-        ON mg.id = gm.group_id
-     INNER JOIN users mentor
-        ON mentor.id = mg.mentor_id
-     WHERE gm.member_id = ?
-     AND gm.membership_status = 'active'
-     ORDER BY mg.id DESC
-     LIMIT 1"
-);
+try {
 
-$group_stmt->bind_param("i", $user_id);
-$group_stmt->execute();
+    $group_stmt = $conn->prepare(
+        "SELECT mg.group_name, mg.start_date, mg.end_date,
+                mg.group_status,
+                mentor.first_name AS mentor_first_name,
+                mentor.last_name AS mentor_last_name,
+                mentor.account_status AS mentor_account_status,
+                mp.screening_status AS mentor_screening_status
+         FROM group_members gm
+         INNER JOIN mentorship_groups mg
+            ON mg.id = gm.group_id
+         INNER JOIN users mentor
+            ON mentor.id = mg.mentor_id
+         INNER JOIN mentor_profiles mp
+            ON mp.user_id = mentor.id
+         WHERE gm.member_id = ?
+         AND gm.membership_status = 'active'
+         ORDER BY mg.id DESC
+         LIMIT 1"
+    );
 
-$mentorship = $group_stmt->get_result()->fetch_assoc();
-$group_stmt->close();
+    $group_stmt->bind_param("i", $user_id);
+    $group_stmt->execute();
+
+    $mentorship = $group_stmt->get_result()->fetch_assoc();
+    $group_stmt->close();
+
+} catch (Throwable $e) {
+
+    error_log("Member dashboard mentorship error: " . $e->getMessage());
+
+    http_response_code(500);
+    exit("Unable to load your mentorship information. Please try again later.");
+}
 
 ?>
 
@@ -70,16 +111,15 @@ $group_stmt->close();
 
     <meta charset="UTF-8">
 
-    <meta name="viewport"
-          content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Member Dashboard | Foundation raiser</title>
+    <title>Member Dashboard | Foundation Raiser</title>
 
     <link
         href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css"
         rel="stylesheet">
 
-    <link rel="stylesheet" href="../assets/css/style.css">
+    <link rel="stylesheet" href="../assets/css/styles.css">
 
 </head>
 
@@ -89,11 +129,10 @@ $group_stmt->close();
      style="background-color: #203A31;">
 
     <span class="navbar-brand fw-bold">
-        Foundation raiser
+        Foundation Raiser
     </span>
 
-    <a href="../logout.php"
-       class="btn btn-outline-light btn-sm">
+    <a href="../logout.php" class="btn btn-outline-light btn-sm">
         Logout
     </a>
 
@@ -106,21 +145,14 @@ $group_stmt->close();
     <div class="card shadow-sm border-0 p-4 mb-4">
 
         <h2>
-            Welcome,
-            <?= htmlspecialchars(
-                $user['first_name'],
-                ENT_QUOTES,
-                'UTF-8'
-            ) ?>!
+            Welcome, <?= escape($user['first_name']) ?>!
         </h2>
 
         <p class="text-muted mb-0">
-            We're glad to have you as part of
-            the Foundation raiser community.
+            We're glad to have you as part of the Foundation Raiser community.
         </p>
 
     </div>
-
 
     <!-- ACCOUNT INFORMATION -->
 
@@ -133,11 +165,8 @@ $group_stmt->close();
                 Your Account Information
             </h4>
 
-            <a href="edit-profile.php"
-               class="btn btn-outline-success btn-sm">
-
+            <a href="edit-profile.php" class="btn btn-outline-success btn-sm">
                 Edit Profile
-
             </a>
 
         </div>
@@ -146,20 +175,12 @@ $group_stmt->close();
 
         <p>
             <strong>Full Name:</strong>
-            <?= htmlspecialchars(
-                $user['first_name'] . " " . $user['last_name'],
-                ENT_QUOTES,
-                'UTF-8'
-            ) ?>
+            <?= escape($user['first_name'] . " " . $user['last_name']) ?>
         </p>
 
         <p>
             <strong>Email:</strong>
-            <?= htmlspecialchars(
-                $user['email'],
-                ENT_QUOTES,
-                'UTF-8'
-            ) ?>
+            <?= escape($user['email']) ?>
         </p>
 
         <p class="mb-0">
@@ -174,7 +195,6 @@ $group_stmt->close();
 
     </div>
 
-
     <!-- MENTORSHIP INFORMATION -->
 
     <div class="card shadow-sm border-0 p-4 mb-4">
@@ -185,39 +205,42 @@ $group_stmt->close();
 
             <p>
                 <strong>Group Name:</strong>
-                <?= htmlspecialchars(
-                    $mentorship['group_name'],
-                    ENT_QUOTES,
-                    'UTF-8'
-                ) ?>
+                <?= escape($mentorship['group_name']) ?>
             </p>
 
-            <p>
-                <strong>Assigned Mentor:</strong>
-                <?= htmlspecialchars(
-                    $mentorship['mentor_first_name'] . " " .
-                    $mentorship['mentor_last_name'],
-                    ENT_QUOTES,
-                    'UTF-8'
-                ) ?>
-            </p>
+            <?php if (
+                $mentorship['mentor_account_status'] === 'active' &&
+                $mentorship['mentor_screening_status'] === 'approved'
+            ): ?>
+
+                <p>
+                    <strong>Assigned Mentor:</strong>
+                    <?= escape(
+                        $mentorship['mentor_first_name'] . " " .
+                        $mentorship['mentor_last_name']
+                    ) ?>
+                </p>
+
+            <?php else: ?>
+
+                <p>
+                    <strong>Assigned Mentor:</strong>
+                    <span class="text-muted">
+                        Mentor information is temporarily unavailable.
+                        Please contact administration if you need assistance.
+                    </span>
+                </p>
+
+            <?php endif; ?>
 
             <p>
                 <strong>Programme Start Date:</strong>
-                <?= htmlspecialchars(
-                    date('d F Y', strtotime($mentorship['start_date'])),
-                    ENT_QUOTES,
-                    'UTF-8'
-                ) ?>
+                <?= escape(formatDate($mentorship['start_date'])) ?>
             </p>
 
             <p>
                 <strong>Programme End Date:</strong>
-                <?= htmlspecialchars(
-                    date('d F Y', strtotime($mentorship['end_date'])),
-                    ENT_QUOTES,
-                    'UTF-8'
-                ) ?>
+                <?= escape(formatDate($mentorship['end_date'])) ?>
             </p>
 
             <p class="mb-0">
@@ -234,11 +257,9 @@ $group_stmt->close();
                 }
                 ?>
 
-                <span class="badge <?= $status_class ?>">
-                    <?= htmlspecialchars(
-                        ucfirst($mentorship['group_status']),
-                        ENT_QUOTES,
-                        'UTF-8'
+                <span class="badge <?= escape($status_class) ?>">
+                    <?= escape(
+                        ucwords(str_replace('_', ' ', $mentorship['group_status']))
                     ) ?>
                 </span>
 
@@ -256,10 +277,9 @@ $group_stmt->close();
 
     </div>
 
-
     <!-- COMMUNITY WELCOME -->
 
-    <div class="card shadow-sm border-0 p-4">
+    <div class="card shadow-sm border-0 p-4 mb-4">
 
         <h4>Welcome to the Community</h4>
 
@@ -273,6 +293,27 @@ $group_stmt->close();
         <p class="mb-0">
             Faith. Friendship. Growth. Purpose.
         </p>
+
+    </div>
+
+    <!-- MEMBER SUPPORT -->
+
+    <div class="card shadow-sm border-0 p-4">
+
+        <h4>Need Help or Support?</h4>
+
+        <p>
+            If you have a question, personal concern, or something
+            you would like the administration to address, you can
+            contact the Foundation Raiser team.
+        </p>
+
+        <a href="contact-administration.php"
+           class="btn btn-success">
+
+            Contact Administration
+
+        </a>
 
     </div>
 

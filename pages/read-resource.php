@@ -1,3 +1,4 @@
+
 <?php
 session_start();
 
@@ -6,6 +7,7 @@ $resources = [
     'identity-in-christ' => [
         'title' => 'Understanding Your Identity in Christ',
         'category' => 'Bible Study and Faith',
+        'pdf' => 'understanding-your-identity-in-christ.pdf',
         'introduction' => 'Your identity is not determined by your appearance, achievements, mistakes or the opinions of others. In Christ, you are loved, valued and given a new beginning.',
         'sections' => [
             [
@@ -31,6 +33,7 @@ $resources = [
     'building-confidence' => [
         'title' => 'Building Healthy Self-Confidence',
         'category' => 'Personal Development',
+        'pdf' => 'building-confidence.pdf',
         'introduction' => 'Confidence is not believing that you are better than everyone else. It is learning to recognise your value, develop your abilities and approach life with courage.',
         'sections' => [
             [
@@ -56,6 +59,7 @@ $resources = [
     'healthy-friendships' => [
         'title' => 'Building Healthy Friendships',
         'category' => 'Healthy Relationships',
+        'pdf' => 'healthy-friendships.pdf',
         'introduction' => 'Friendship can influence how we think, behave and grow. Healthy friendships are built on respect, honesty, kindness and mutual encouragement.',
         'sections' => [
             [
@@ -81,6 +85,7 @@ $resources = [
     'discovering-purpose' => [
         'title' => 'Discovering Your Gifts and Purpose',
         'category' => 'Purpose and Leadership',
+        'pdf' => 'discovering-purpose.pdf',
         'introduction' => 'Discovering purpose is a journey of understanding your gifts, developing your abilities and finding meaningful ways to serve others.',
         'sections' => [
             [
@@ -105,13 +110,33 @@ $resources = [
 
 ];
 
+function escapeResource($value) {
+    return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
+}
+
+// Get and validate the requested resource.
 $id = $_GET['id'] ?? '';
 
-if (!isset($resources[$id])) {
+$resource = is_string($id)
+    ? ($resources[$id] ?? null)
+    : null;
+
+if (!$resource) {
     http_response_code(404);
-    $resource = null;
-} else {
-    $resource = $resources[$id];
+}
+
+// Check whether the matching PDF exists.
+$pdfUrl = '';
+$pdfExists = false;
+
+if ($resource) {
+    $pdfFilename = basename($resource['pdf']);
+
+    $pdfPath = __DIR__ . '/../assets/resources/pdfs/' . $pdfFilename;
+
+    $pdfUrl = '../assets/resources/pdfs/' . rawurlencode($pdfFilename);
+
+    $pdfExists = is_file($pdfPath);
 }
 ?>
 
@@ -122,26 +147,87 @@ if (!isset($resources[$id])) {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <title>
-        <?php echo $resource ? htmlspecialchars($resource['title']) : 'Resource Not Found'; ?>
-        | Foundation raiser
+        <?php echo $resource
+            ? escapeResource($resource['title'])
+            : 'Resource Not Found'; ?>
+        | Foundation Raiser
     </title>
+
+    <meta name="description" content="Explore faith, personal development, healthy relationships and purpose through Foundation Raiser learning resources.">
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/home.css">
     <link rel="stylesheet" href="../assets/css/pages.css">
+
+    <style>
+        .reading-content {
+            max-width: 850px;
+            margin: auto;
+        }
+
+        .reading-article {
+            margin-bottom: 40px;
+        }
+
+        .reading-article h2,
+        .reflection-box h2,
+        .prayer-box h2 {
+            color: #203A31;
+            margin-bottom: 15px;
+        }
+
+        .reading-article p,
+        .reflection-box p,
+        .prayer-box p {
+            line-height: 1.85;
+        }
+
+        .scripture-note {
+            background: #F5F3ED;
+            border-left: 4px solid #D7C69B;
+            padding: 15px 18px;
+            margin-top: 18px;
+            border-radius: 6px;
+        }
+
+        .reflection-box,
+        .prayer-box {
+            background: #F5F3ED;
+            border: 1px solid #D7C69B;
+            border-radius: 12px;
+            padding: 25px;
+        }
+
+        .reading-actions {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 12px;
+        }
+
+        @media(max-width: 600px) {
+            .reading-actions {
+                flex-direction: column;
+            }
+
+            .reading-actions a {
+                text-align: center;
+            }
+        }
+    </style>
 </head>
 
 <body>
 
-<nav class="navbar bg-white px-3 px-lg-5 py-3">
+<nav class="navbar navbar-expand-lg bg-white px-3 px-lg-5 py-3">
     <div class="container">
 
         <a class="navbar-brand d-flex align-items-center gap-2 fw-bold" href="../index.php">
-            <img src="../assets/images/logo.png" alt="Foundation raiser logo" class="site-logo">
-            <span>Foundation raiser</span>
+            <img src="../assets/images/logo.png" alt="Foundation Raiser logo" class="site-logo">
+            <span>Foundation Raiser</span>
         </a>
 
-        <a href="resources-library.php" class="btn btn-outline-success btn-sm">
+        <a href="resource-library.php" class="btn btn-outline-success btn-sm">
             Back to Library
         </a>
 
@@ -154,12 +240,12 @@ if (!isset($resources[$id])) {
         <div class="container">
 
             <p class="page-hero-note">
-                <?php echo htmlspecialchars($resource['category']); ?>
+                <?php echo escapeResource($resource['category']); ?>
             </p>
 
-            <h1><?php echo htmlspecialchars($resource['title']); ?></h1>
+            <h1><?php echo escapeResource($resource['title']); ?></h1>
 
-            <p><?php echo htmlspecialchars($resource['introduction']); ?></p>
+            <p><?php echo escapeResource($resource['introduction']); ?></p>
 
         </div>
     </header>
@@ -171,15 +257,15 @@ if (!isset($resources[$id])) {
 
                 <?php foreach ($resource['sections'] as $section): ?>
 
-                    <article class="reading-article mb-5">
+                    <article class="reading-article">
 
-                        <h2><?php echo htmlspecialchars($section['heading']); ?></h2>
+                        <h2><?php echo escapeResource($section['heading']); ?></h2>
 
-                        <p><?php echo htmlspecialchars($section['content']); ?></p>
+                        <p><?php echo escapeResource($section['content']); ?></p>
 
                         <div class="scripture-note">
                             <strong>Bible reading:</strong>
-                            <?php echo htmlspecialchars($section['verse']); ?>
+                            <?php echo escapeResource($section['verse']); ?>
                         </div>
 
                     </article>
@@ -188,24 +274,43 @@ if (!isset($resources[$id])) {
 
                 <div class="reflection-box mt-5">
                     <h2>Take a Moment to Reflect</h2>
-
-                    <p>
-                        <?php echo htmlspecialchars($resource['reflection']); ?>
-                    </p>
+                    <p><?php echo escapeResource($resource['reflection']); ?></p>
                 </div>
 
                 <div class="prayer-box mt-4">
                     <h2>A Short Prayer</h2>
-
-                    <p>
-                        <?php echo htmlspecialchars($resource['prayer']); ?>
-                    </p>
+                    <p><?php echo escapeResource($resource['prayer']); ?></p>
                 </div>
 
-                <div class="text-center mt-5">
-                    <a href="resources-library.php" class="btn btn-brand">
+                <div class="reading-actions mt-5">
+
+                    <a href="resource-library.php" class="btn btn-outline-success">
                         Explore More Resources
                     </a>
+
+                    <?php if ($pdfExists): ?>
+
+                        <a href="<?php echo escapeResource($pdfUrl); ?>"
+                           target="_blank"
+                           rel="noopener"
+                           class="btn btn-brand">
+                            View PDF
+                        </a>
+
+                        <a href="<?php echo escapeResource($pdfUrl); ?>"
+                           download
+                           class="btn btn-outline-success">
+                            Download PDF
+                        </a>
+
+                    <?php else: ?>
+
+                        <p class="text-danger">
+                            The PDF for this resource is currently unavailable.
+                        </p>
+
+                    <?php endif; ?>
+
                 </div>
 
             </div>
@@ -217,11 +322,18 @@ if (!isset($resources[$id])) {
 
     <section class="py-5">
         <div class="container text-center">
+
             <h1>Resource Not Found</h1>
-            <p>The learning material you requested could not be found.</p>
-            <a href="resources-library.php" class="btn btn-brand">
+
+            <p>
+                The learning material you requested could not be found.
+                Please return to the learning library.
+            </p>
+
+            <a href="resource-library.php" class="btn btn-brand">
                 Return to Library
             </a>
+
         </div>
     </section>
 
@@ -229,9 +341,16 @@ if (!isset($resources[$id])) {
 
 <footer class="site-footer">
     <div class="container text-center">
-        <h3>Foundation raiser</h3>
+
+        <h3>Foundation Raiser</h3>
+
         <p>Faith. Friendship. Growth. Purpose.</p>
-        <p>&copy; <?php echo date('Y'); ?> Foundation raiser. All rights reserved.</p>
+
+        <p>
+            &copy; <?php echo date('Y'); ?>
+            Foundation Raiser. All rights reserved.
+        </p>
+
     </div>
 </footer>
 

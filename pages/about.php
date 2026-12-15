@@ -1,15 +1,23 @@
+
 <?php
 session_start();
 
-$isLoggedIn = isset($_SESSION['user_id']);
-$userRole = $_SESSION['role'] ?? 'member';
+// Check the user's login status and role.
+$allowedRoles = ['admin', 'mentor', 'member'];
+
+$userRole = $_SESSION['role'] ?? '';
+
+$isLoggedIn = isset($_SESSION['user_id'])
+    && in_array($userRole, $allowedRoles, true);
 
 $dashboardLink = '../members/dashboard.php';
 
-if ($userRole === 'admin') {
-    $dashboardLink = '../admin/dashboard.php';
-} elseif ($userRole === 'mentor') {
-    $dashboardLink = '../mentors/dashboard.php';
+if ($isLoggedIn) {
+    if ($userRole === 'admin') {
+        $dashboardLink = '../admin/dashboard.php';
+    } elseif ($userRole === 'mentor') {
+        $dashboardLink = '../mentors/dashboard.php';
+    }
 }
 
 $joinLink = $isLoggedIn ? $dashboardLink : '../register.php';
@@ -22,10 +30,10 @@ $joinText = $isLoggedIn ? 'Go to Dashboard' : 'Join Our Community';
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>About Us | Foundation raiser</title>
+    <title>About Us | Foundation Raiser</title>
 
     <meta name="description"
-          content="Discover the heart, mission and vision of Foundation raiser, a Christian youth community.">
+          content="Discover the heart, mission and vision of Foundation Raiser, a Christian youth community.">
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css"
           rel="stylesheet">
@@ -68,10 +76,10 @@ $joinText = $isLoggedIn ? 'Go to Dashboard' : 'Join Our Community';
            href="../index.php">
 
             <img src="../assets/images/logo.png"
-                 alt="Foundation raiser logo"
+                 alt="Foundation Raiser logo"
                  class="site-logo">
 
-            <span>Foundation <span class="brand-light">raiser</span></span>
+            <span>Foundation <span class="brand-light">Raiser</span></span>
         </a>
 
         <button class="navbar-toggler" type="button"
@@ -105,14 +113,14 @@ $joinText = $isLoggedIn ? 'Go to Dashboard' : 'Join Our Community';
                 </li>
 
                 <li class="nav-item">
-                    <a class="nav-link" href="resources.php">Resources</a>
+                    <a class="nav-link" href="resource-library.php">Resources</a>
                 </li>
 
                 <?php if ($isLoggedIn): ?>
 
                     <li class="nav-item">
                         <a class="btn btn-brand ms-lg-2"
-                           href="<?php echo htmlspecialchars($dashboardLink); ?>">
+                           href="<?php echo htmlspecialchars($dashboardLink, ENT_QUOTES, 'UTF-8'); ?>">
                             My Dashboard
                         </a>
                     </li>
@@ -181,7 +189,7 @@ $joinText = $isLoggedIn ? 'Go to Dashboard' : 'Join Our Community';
                 </h2>
 
                 <p class="section-text">
-                    Foundation raiser is a Christian youth community
+                    Foundation Raiser is a Christian youth community
                     committed to helping young people build strong
                     foundations for life through faith, friendship,
                     learning, mentorship and personal development.
@@ -199,7 +207,7 @@ $joinText = $isLoggedIn ? 'Go to Dashboard' : 'Join Our Community';
             <div class="col-lg-5">
 
                 <img
-                    src="../assets/images/Faith-growth.JPEG"
+                    src="../assets/images/faith-growth.JPEG"
                     alt="Faith, learning and personal growth"
                     class="about-content-image"
                 >
@@ -354,7 +362,7 @@ $joinText = $isLoggedIn ? 'Go to Dashboard' : 'Join Our Community';
                 </p>
 
                 <img
-                    src="../assets/images/Community.JPEG"
+                    src="../assets/images/community.JPEG"
                     alt="A community built on connection and growth"
                     class="community-image my-4"
                 >
@@ -384,9 +392,9 @@ $joinText = $isLoggedIn ? 'Go to Dashboard' : 'Join Our Community';
             growth and purpose matter.
         </p>
 
-        <a href="<?php echo htmlspecialchars($joinLink); ?>"
+        <a href="<?php echo htmlspecialchars($joinLink, ENT_QUOTES, 'UTF-8'); ?>"
            class="btn btn-light btn-lg">
-            <?php echo htmlspecialchars($joinText); ?>
+            <?php echo htmlspecialchars($joinText, ENT_QUOTES, 'UTF-8'); ?>
         </a>
 
     </div>
@@ -405,10 +413,10 @@ $joinText = $isLoggedIn ? 'Go to Dashboard' : 'Join Our Community';
                    class="footer-brand d-flex align-items-center gap-2">
 
                     <img src="../assets/images/logo.png"
-                         alt="Foundation raiser logo"
+                         alt="Foundation Raiser logo"
                          class="footer-logo">
 
-                    <span>Foundation raiser</span>
+                    <span>Foundation Raiser</span>
 
                 </a>
 
@@ -434,7 +442,7 @@ $joinText = $isLoggedIn ? 'Go to Dashboard' : 'Join Our Community';
                 <h4>Community</h4>
 
                 <a href="mentorship.php">Mentorship</a>
-                <a href="resources.php">Resources</a>
+                <a href="resource-library.php">Resources</a>
                 <a href="../register.php">Join Us</a>
 
             </div>
@@ -453,7 +461,7 @@ $joinText = $isLoggedIn ? 'Go to Dashboard' : 'Join Our Community';
         <div class="footer-bottom">
 
             <p>
-                &copy; <?php echo date('Y'); ?> Foundation raiser.
+                &copy; <?php echo date('Y'); ?> Foundation Raiser.
                 All rights reserved.
             </p>
 

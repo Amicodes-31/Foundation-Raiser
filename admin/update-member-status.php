@@ -2,74 +2,199 @@
 <?php
 session_start();
 
-require_once "../config/database.php";
+require_once __DIR__ . "/../config/database.php";
 
-// Check administrator login
+/*
+==========================================
+VERIFY ADMINISTRATOR LOGIN
+==========================================
+*/
+
 if (!isset($_SESSION['user_id'])) {
     header("Location: ../login.php");
     exit;
 }
 
-// Verify administrator account
-$user_id = $_SESSION['user_id'];
+$user_id = (int) $_SESSION['user_id'];
 
-$stmt = $conn->prepare(
-    "SELECT role FROM users WHERE id = ?"
-);
+try {
 
-$stmt->bind_param("i", $user_id);
-$stmt->execute();
+    $stmt = $conn->prepare(
+        "SELECT role, account_status
+         FROM users
+         WHERE id = ?
+         LIMIT 1"
+    );
 
-$admin = $stmt->get_result()->fetch_assoc();
-$stmt->close();
+    $stmt->bind_param("i", $user_id);
+    $stmt->execute();
 
-if (!$admin || $admin['role'] !== 'admin') {
-    http_response_code(403);
-    exit("Access denied.");
+    $admin = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+
+    if (
+        !$admin ||
+        $admin['role'] !== 'admin' ||
+        $admin['account_status'] !== 'active'
+    ) {
+        http_response_code(403);
+        exit("Access denied.");
+    }
+
+} catch (Throwable $e) {
+
+    error_log(
+        "Administrator verification error: " . $e->getMessage()
+    );
+
+    http_response_code(500);
+    exit("Unable to verify administrator access.");
 }
 
-// Accept POST requests only
+/*
+==========================================
+ACCEPT POST REQUESTS ONLY
+==========================================
+*/
+
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     header("Location: dashboard.php");
     exit;
 }
 
-// Verify security token
+/*
+==========================================
+VERIFY CSRF TOKEN
+==========================================
+*/
+
+$submitted_token = $_POST['csrf_token'] ?? '';
+$session_token = $_SESSION['csrf_token'] ?? '';
+
 if (
-    !isset($_POST['csrf_token'], $_SESSION['csrf_token']) ||
-    !hash_equals($_SESSION['csrf_token'], $_POST['csrf_token'])
+    !is_string($submitted_token) ||
+    !is_string($session_token) ||
+    $session_token === '' ||
+    !hash_equals($session_token, $submitted_token)
 ) {
-    exit("Invalid security token. Please return to the dashboard.");
+    http_response_code(403);
+    exit("Invalid security token. Please return to the dashboard and try again.");
 }
 
-// Validate member ID
-$member_id = filter_input(INPUT_POST, 'member_id', FILTER_VALIDATE_INT);
+/*
+==========================================
+VALIDATE MEMBER ID
+==========================================
+*/
 
-// Validate requested action
+$member_id = filter_input(
+    INPUT_POST,
+    'member_id',
+    FILTER_VALIDATE_INT
+);
+
 $action = $_POST['action'] ?? '';
 
-if (!$member_id || !in_array($action, ['approve', 'reject'], true)) {
+if (
+    $member_id === false ||
+    $member_id === null ||
+    $member_id < 1 ||
+    !is_string($action) ||
+    !in_array($action, ['approve', 'reject'], true)
+) {
+    http_response_code(400);
     exit("Invalid application request.");
 }
 
-// Set the new account status
+/*
+==========================================
+UPDATE MEMBER APPLICATION
+==========================================
+*/
+
 $new_status = ($action === 'approve') ? 'active' : 'rejected';
 
-// Update only pending member accounts
-$stmt = $conn->prepare(
-    "UPDATE users
-     SET account_status = ?
-     WHERE id = ?
-     AND role = 'member'
-     AND account_status = 'pending'"
-);
+$transactionStarted = false;
 
-$stmt->bind_param("si", $new_status, $member_id);
-$stmt->execute();
+try {
 
-$updated = $stmt->affected_rows;
-$stmt->close();
+    $conn->begin_transaction();
+    $transactionStarted = true;
 
-// Return to dashboard
-header("Location: dashboard.php?updated=" . ($updated > 0 ? "1" : "0"));
-exit;
+    /*
+    Lock the member's pending application.
+    This prevents conflicting approval decisions.
+    */
+
+    $check = $conn->prepare(
+        "SELECT id
+         FROM users
+         WHERE id = ?
+         AND role = 'member'
+         AND account_status = 'pending'
+         FOR UPDATE"
+    );
+
+    $check->bind_param("i", $member_id);
+    $check->execute();
+
+    $pending_member = $check->get_result()->fetch_assoc();
+    $check->close();
+
+    if (!$pending_member) {
+
+        $conn->rollback();
+        $transactionStarted = false;
+
+        header("Location: dashboard.php?updated=0");
+        exit;
+    }
+
+    /*
+    Update only the pending member account.
+    */
+
+    $stmt = $conn->prepare(
+        "UPDATE users
+         SET account_status = ?
+         WHERE id = ?
+         AND role = 'member'
+         AND account_status = 'pending'"
+    );
+
+    $stmt->bind_param("si", $new_status, $member_id);
+    $stmt->execute();
+
+    $updated = $stmt->affected_rows;
+
+    $stmt->close();
+
+    $conn->commit();
+    $transactionStarted = false;
+
+    /*
+    Return to administrator dashboard.
+    */
+
+    header(
+        "Location: dashboard.php?updated=" .
+        ($updated > 0 ? "1" : "0")
+    );
+
+    exit;
+
+} catch (Throwable $e) {
+
+    if ($transactionStarted) {
+        $conn->rollback();
+    }
+
+    error_log(
+        "Foundation Raiser member approval error: " .
+        $e->getMessage()
+    );
+
+    http_response_code(500);
+
+    exit("Unable to update the application status. Please try again.");
+}
