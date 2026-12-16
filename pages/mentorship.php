@@ -2,7 +2,6 @@
 <?php
 session_start();
 
-// Check login status and recognised user role.
 $allowedRoles = ['admin', 'mentor', 'member'];
 
 $userRole = $_SESSION['role'] ?? '';
@@ -10,13 +9,15 @@ $userRole = $_SESSION['role'] ?? '';
 $isLoggedIn = isset($_SESSION['user_id'])
     && in_array($userRole, $allowedRoles, true);
 
-$dashboardLink = '../members/dashboard.php';
+$dashboardLink = '';
 
 if ($isLoggedIn) {
     if ($userRole === 'admin') {
         $dashboardLink = '../admin/dashboard.php';
     } elseif ($userRole === 'mentor') {
-        $dashboardLink = '../mentors/dashboard.php';
+        $dashboardLink = '../mentor/dashboard.php';
+    } elseif ($userRole === 'member') {
+        $dashboardLink = '../members/dashboard.php';
     }
 }
 
@@ -86,12 +87,13 @@ $joinText = $isLoggedIn ? 'Go to Dashboard' : 'Join Us';
 
             <img src="../assets/images/logo.png"
                  alt="Foundation Raiser logo"
-                 class="site-logo">
+                 style="width:58px; height:58px; object-fit:contain;">
 
-            <span>Foundation <span class="brand-light">Raiser</span></span>
+            <span>Foundation Raiser</span>
         </a>
 
-        <button class="navbar-toggler" type="button"
+        <button class="navbar-toggler"
+                type="button"
                 data-bs-toggle="collapse"
                 data-bs-target="#mainNavbar"
                 aria-controls="mainNavbar"
@@ -99,7 +101,6 @@ $joinText = $isLoggedIn ? 'Go to Dashboard' : 'Join Us';
                 aria-label="Toggle navigation">
 
             <span class="navbar-toggler-icon"></span>
-
         </button>
 
         <div class="collapse navbar-collapse" id="mainNavbar">
@@ -119,11 +120,15 @@ $joinText = $isLoggedIn ? 'Go to Dashboard' : 'Join Us';
                 </li>
 
                 <li class="nav-item">
-                    <a class="nav-link" href="mentorship.php">Mentorship</a>
+                    <a class="nav-link active" href="mentorship.php">Mentorship</a>
                 </li>
 
                 <li class="nav-item">
                     <a class="nav-link" href="resource-library.php">Resources</a>
+                </li>
+
+                <li class="nav-item">
+                    <a class="nav-link" href="daily-reflections.php">Daily Reflection</a>
                 </li>
 
                 <?php if ($isLoggedIn): ?>
@@ -146,7 +151,8 @@ $joinText = $isLoggedIn ? 'Go to Dashboard' : 'Join Us';
                     </li>
 
                     <li class="nav-item">
-                        <a class="btn btn-brand ms-lg-2" href="../register.php">
+                        <a class="btn btn-brand ms-lg-2"
+                           href="../register.php">
                             Join Us
                         </a>
                     </li>
@@ -154,7 +160,6 @@ $joinText = $isLoggedIn ? 'Go to Dashboard' : 'Join Us';
                 <?php endif; ?>
 
             </ul>
-
         </div>
     </div>
 </nav>
@@ -627,6 +632,7 @@ $joinText = $isLoggedIn ? 'Go to Dashboard' : 'Join Us';
 
                 <a href="mentorship.php">Mentorship</a>
                 <a href="resource-library.php">Resources</a>
+                <a href="daily-reflections.php">Daily Reflection</a>
                 <a href="../register.php">Join Us</a>
 
             </div>

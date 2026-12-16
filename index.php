@@ -2,6 +2,8 @@
 <?php
 session_start();
 
+require_once __DIR__ . "/config/database.php";
+
 $allowedRoles = ['admin', 'mentor', 'member'];
 
 $userRole = $_SESSION['role'] ?? '';
@@ -15,12 +17,89 @@ if ($isLoggedIn) {
     if ($userRole === 'admin') {
         $dashboardLink = 'admin/dashboard.php';
     } elseif ($userRole === 'mentor') {
-        $dashboardLink = 'mentors/dashboard.php';
+        $dashboardLink = 'mentor/dashboard.php';
     }
 }
 
 $joinLink = $isLoggedIn ? $dashboardLink : 'register.php';
 $joinText = $isLoggedIn ? 'Go to Dashboard' : 'Join Our Community';
+
+/*
+|--------------------------------------------------------------------------
+| FETCH LATEST PUBLISHED DAILY REFLECTION
+|--------------------------------------------------------------------------
+| Only reflections with published status are displayed.
+| Draft and scheduled reflections remain hidden.
+*/
+
+$dailyReflection = null;
+
+try {
+    $reflectionQuery = "
+        SELECT
+            id,
+            title,
+            bible_reference,
+            bible_verse,
+            reflection_text,
+            reflection_question,
+            daily_action,
+            prayer,
+            published_at
+        FROM daily_reflections
+        WHERE status = 'published'
+        ORDER BY published_at DESC, created_at DESC
+        LIMIT 1
+    ";
+
+    $reflectionResult = $conn->query($reflectionQuery);
+
+    if ($reflectionResult && $reflectionResult->num_rows > 0) {
+        $dailyReflection = $reflectionResult->fetch_assoc();
+    }
+
+} catch (Throwable $e) {
+    // Keep the home page available if reflections cannot be retrieved.
+    error_log("Daily reflection loading error: " . $e->getMessage());
+}
+
+/*
+|--------------------------------------------------------------------------
+| FORMAT DAILY REFLECTION PREVIEW
+|--------------------------------------------------------------------------
+*/
+
+$reflectionPreview = '';
+
+if ($dailyReflection) {
+    $reflectionPreview = trim(strip_tags(
+        $dailyReflection['reflection_text'] ?? ''
+    ));
+
+    if (function_exists('mb_strimwidth')) {
+        $reflectionPreview = mb_strimwidth(
+            $reflectionPreview,
+            0,
+            260,
+            '...',
+            'UTF-8'
+        );
+    } else {
+        $reflectionPreview = substr($reflectionPreview, 0, 260);
+
+        if (strlen($dailyReflection['reflection_text'] ?? '') > 260) {
+            $reflectionPreview .= '...';
+        }
+    }
+}
+
+function escapeHome($value) {
+    return htmlspecialchars(
+        (string) $value,
+        ENT_QUOTES,
+        'UTF-8'
+    );
+}
 ?>
 
 <!DOCTYPE html>
@@ -50,10 +129,120 @@ $joinText = $isLoggedIn ? 'Go to Dashboard' : 'Join Our Community';
             margin: 35px auto 0;
         }
 
+        /* DAILY REFLECTION SECTION */
+
+        .daily-reflection-section {
+            background: #F5F3ED;
+            padding: 85px 0;
+        }
+
+        .daily-reflection-card {
+            background: #ffffff;
+            border: 1px solid #e8e3d7;
+            border-radius: 20px;
+            padding: 38px;
+            max-width: 900px;
+            margin: 0 auto;
+            box-shadow: 0 8px 28px rgba(32, 58, 49, 0.06);
+        }
+
+        .reflection-label {
+            display: inline-block;
+            background: #203A31;
+            color: #ffffff;
+            padding: 8px 15px;
+            border-radius: 30px;
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 1px;
+            margin-bottom: 20px;
+        }
+
+        .reflection-title {
+            color: #203A31;
+            font-size: clamp(25px, 4vw, 36px);
+            font-weight: 700;
+            margin-bottom: 12px;
+        }
+
+        .reflection-reference {
+            color: #927543;
+            font-weight: 700;
+            margin-bottom: 18px;
+        }
+
+        .reflection-verse {
+            background: #F5F3ED;
+            border-left: 4px solid #D7C69B;
+            border-radius: 8px;
+            padding: 20px;
+            color: #203A31;
+            font-size: 17px;
+            line-height: 1.8;
+            margin-bottom: 22px;
+        }
+
+        .reflection-preview {
+            color: #555b56;
+            font-size: 16px;
+            line-height: 1.9;
+            margin-bottom: 25px;
+            white-space: pre-line;
+        }
+
+        .reflection-date {
+            color: #777;
+            font-size: 13px;
+            margin-bottom: 20px;
+        }
+
+        .reflection-empty {
+            text-align: center;
+            padding: 30px 15px;
+        }
+
+        .reflection-empty h3 {
+            color: #203A31;
+            margin-bottom: 12px;
+        }
+
+        .reflection-empty p {
+            color: #666;
+            line-height: 1.8;
+        }
+
+        .reflection-link {
+            display: inline-block;
+            background: #203A31;
+            color: #ffffff;
+            padding: 13px 25px;
+            border-radius: 8px;
+            text-decoration: none;
+            font-weight: 600;
+            transition: 0.3s ease;
+        }
+
+        .reflection-link:hover {
+            background: #315849;
+            color: #ffffff;
+        }
+
         @media (max-width: 767px) {
             .home-community-image {
                 height: 230px;
                 margin-top: 25px;
+            }
+
+            .daily-reflection-section {
+                padding: 60px 0;
+            }
+
+            .daily-reflection-card {
+                padding: 25px 20px;
+            }
+
+            .reflection-verse {
+                font-size: 15px;
             }
         }
     </style>
@@ -108,11 +297,17 @@ $joinText = $isLoggedIn ? 'Go to Dashboard' : 'Join Our Community';
                     <a class="nav-link" href="pages/resource-library.php">Resources</a>
                 </li>
 
+                <li class="nav-item">
+                    <a class="nav-link" href="pages/daily-reflections.php">
+                        Daily Reflection
+                    </a>
+                </li>
+
                 <?php if ($isLoggedIn): ?>
 
                     <li class="nav-item">
                         <a class="btn btn-brand ms-lg-2"
-                           href="<?php echo htmlspecialchars($dashboardLink); ?>">
+                           href="<?php echo escapeHome($dashboardLink); ?>">
                             My Dashboard
                         </a>
                     </li>
@@ -167,9 +362,9 @@ $joinText = $isLoggedIn ? 'Go to Dashboard' : 'Join Our Community';
                 </p>
 
                 <div class="hero-actions">
-                    <a href="<?php echo htmlspecialchars($joinLink); ?>"
+                    <a href="<?php echo escapeHome($joinLink); ?>"
                        class="btn btn-brand btn-lg">
-                        <?php echo htmlspecialchars($joinText); ?>
+                        <?php echo escapeHome($joinText); ?>
                     </a>
 
                     <a href="pages/about.php"
@@ -242,6 +437,112 @@ $joinText = $isLoggedIn ? 'Go to Dashboard' : 'Join Our Community';
             </div>
         </div>
 
+    </div>
+</section>
+
+
+<!-- DAILY REFLECTION CENTRE -->
+<section class="daily-reflection-section">
+    <div class="container">
+
+        <div class="text-center mb-4">
+            <span class="section-tag">GROW IN THE WORD</span>
+
+            <h2 class="section-heading">
+                A moment with God, <span>every day.</span>
+            </h2>
+
+            <p class="section-text">
+                Take a moment to reflect on God's Word and discover
+                encouragement for your journey.
+            </p>
+        </div>
+
+        <div class="daily-reflection-card">
+
+            <?php if ($dailyReflection): ?>
+
+                <div class="text-center">
+
+                    <span class="reflection-label">
+                        TODAY'S DAILY REFLECTION
+                    </span>
+
+                    <h3 class="reflection-title">
+                        <?php echo escapeHome($dailyReflection['title']); ?>
+                    </h3>
+
+                    <?php if (!empty($dailyReflection['bible_reference'])): ?>
+                        <p class="reflection-reference">
+                            <?php echo escapeHome($dailyReflection['bible_reference']); ?>
+                        </p>
+                    <?php endif; ?>
+
+                </div>
+
+                <?php if (!empty($dailyReflection['bible_verse'])): ?>
+                    <div class="reflection-verse">
+                        <?php echo nl2br(escapeHome($dailyReflection['bible_verse'])); ?>
+                    </div>
+                <?php endif; ?>
+
+                <?php if (!empty($reflectionPreview)): ?>
+                    <p class="reflection-preview">
+                        <?php echo escapeHome($reflectionPreview); ?>
+                    </p>
+                <?php endif; ?>
+
+                <?php if (!empty($dailyReflection['published_at'])): ?>
+                    <p class="reflection-date">
+                        Published:
+                        <?php
+                        try {
+                            echo escapeHome(
+                                date(
+                                    'j F Y',
+                                    strtotime($dailyReflection['published_at'])
+                                )
+                            );
+                        } catch (Throwable $e) {
+                            echo 'Daily Reflection';
+                        }
+                        ?>
+                    </p>
+                <?php endif; ?>
+
+                <div class="text-center">
+                    <a href="pages/daily-reflections.php"
+                       class="reflection-link">
+                        Read Today's Full Reflection →
+                    </a>
+                </div>
+
+            <?php else: ?>
+
+                <div class="reflection-empty">
+
+                    <span class="reflection-label">
+                        DAILY REFLECTION CENTRE
+                    </span>
+
+                    <h3>Something meaningful is coming.</h3>
+
+                    <p>
+                        Our daily reflections are being prepared
+                        to encourage you through God's Word.
+                        Please check back soon.
+                    </p>
+
+                    <a href="pages/daily-reflections.php"
+                       class="reflection-link">
+                        Visit the Reflection Centre →
+                    </a>
+
+                </div>
+
+            <?php endif; ?>
+
+        </div>
     </div>
 </section>
 
@@ -533,9 +834,9 @@ $joinText = $isLoggedIn ? 'Go to Dashboard' : 'Join Our Community';
             Let's grow together.
         </p>
 
-        <a href="<?php echo htmlspecialchars($joinLink); ?>"
+        <a href="<?php echo escapeHome($joinLink); ?>"
            class="btn btn-light btn-lg">
-            <?php echo htmlspecialchars($joinText); ?>
+            <?php echo escapeHome($joinText); ?>
         </a>
 
     </div>
@@ -577,6 +878,7 @@ $joinText = $isLoggedIn ? 'Go to Dashboard' : 'Join Our Community';
                 <h4>Community</h4>
                 <a href="pages/mentorship.php">Mentorship</a>
                 <a href="pages/resource-library.php">Resources</a>
+                <a href="pages/daily-reflections.php">Daily Reflection</a>
                 <a href="register.php">Join Us</a>
             </div>
 

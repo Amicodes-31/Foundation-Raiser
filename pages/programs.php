@@ -11,7 +11,7 @@ if ($isLoggedIn) {
     if ($role === 'admin') {
         $dashboardLink = '../admin/dashboard.php';
     } elseif ($role === 'mentor') {
-        $dashboardLink = '../mentors/dashboard.php';
+        $dashboardLink = '../mentor/dashboard.php';
     } elseif ($role === 'member') {
         $dashboardLink = '../members/dashboard.php';
     } else {
@@ -63,24 +63,32 @@ if ($isLoggedIn) {
 <body>
 
 <!-- NAVIGATION -->
-<nav class="navbar navbar-expand-lg bg-white px-3 px-lg-5 py-3">
+<nav class="navbar navbar-expand-lg site-navbar sticky-top">
     <div class="container">
 
-        <a class="navbar-brand d-flex align-items-center gap-2 fw-bold" href="../index.php">
-            <img src="../assets/images/logo.png" alt="Foundation Raiser logo" class="site-logo">
+        <a class="navbar-brand brand-name d-flex align-items-center gap-2"
+           href="../index.php">
+
+            <img src="../assets/images/logo.png"
+                 alt="Foundation Raiser logo"
+                 style="width:58px; height:58px; object-fit:contain;">
+
             <span>Foundation Raiser</span>
         </a>
 
-        <button class="navbar-toggler" type="button"
+        <button class="navbar-toggler"
+                type="button"
                 data-bs-toggle="collapse"
                 data-bs-target="#mainNavbar"
                 aria-controls="mainNavbar"
                 aria-expanded="false"
                 aria-label="Toggle navigation">
+
             <span class="navbar-toggler-icon"></span>
         </button>
 
         <div class="collapse navbar-collapse" id="mainNavbar">
+
             <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-2">
 
                 <li class="nav-item">
@@ -96,11 +104,17 @@ if ($isLoggedIn) {
                 </li>
 
                 <li class="nav-item">
+                    <a class="nav-link" href="mentorship.php">Mentorship</a>
+                </li>
+
+                <li class="nav-item">
                     <a class="nav-link" href="resource-library.php">Resources</a>
                 </li>
 
                 <li class="nav-item">
-                    <a class="nav-link" href="mentorship.php">Mentorship</a>
+                    <a class="nav-link" href="daily-reflections.php">
+                        Daily Reflection
+                    </a>
                 </li>
 
                 <?php if ($isLoggedIn): ?>
@@ -119,11 +133,14 @@ if ($isLoggedIn) {
                 <?php else: ?>
 
                     <li class="nav-item">
-                        <a class="btn btn-brand ms-lg-2" href="../register.php">Join Us</a>
+                        <a class="nav-link" href="../login.php">Login</a>
                     </li>
 
                     <li class="nav-item">
-                        <a class="nav-link" href="../login.php">Login</a>
+                        <a class="btn btn-brand ms-lg-2"
+                           href="../register.php">
+                            Join Us
+                        </a>
                     </li>
 
                 <?php endif; ?>

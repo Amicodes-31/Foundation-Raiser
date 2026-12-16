@@ -16,7 +16,7 @@ if ($isLoggedIn) {
     if ($userRole === 'admin') {
         $dashboardLink = '../admin/dashboard.php';
     } elseif ($userRole === 'mentor') {
-        $dashboardLink = '../mentors/dashboard.php';
+        $dashboardLink = '../mentor/dashboard.php';
     }
 }
 
@@ -77,7 +77,7 @@ $joinText = $isLoggedIn ? 'Go to Dashboard' : 'Join Our Community';
 
             <img src="../assets/images/logo.png"
                  alt="Foundation Raiser logo"
-                 class="site-logo">
+                 style="width: 58px; height: 58px; object-fit: contain;">
 
             <span>Foundation <span class="brand-light">Raiser</span></span>
         </a>
@@ -114,6 +114,12 @@ $joinText = $isLoggedIn ? 'Go to Dashboard' : 'Join Our Community';
 
                 <li class="nav-item">
                     <a class="nav-link" href="resource-library.php">Resources</a>
+                </li>
+
+                <li class="nav-item">
+                    <a class="nav-link" href="daily-reflections.php">
+                        Daily Reflection
+                    </a>
                 </li>
 
                 <?php if ($isLoggedIn): ?>
@@ -443,6 +449,7 @@ $joinText = $isLoggedIn ? 'Go to Dashboard' : 'Join Our Community';
 
                 <a href="mentorship.php">Mentorship</a>
                 <a href="resource-library.php">Resources</a>
+                <a href="daily-reflections.php">Daily Reflection</a>
                 <a href="../register.php">Join Us</a>
 
             </div>

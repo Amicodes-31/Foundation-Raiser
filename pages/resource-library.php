@@ -2,6 +2,24 @@
 <?php
 session_start();
 
+$allowedRoles = ['admin', 'mentor', 'member'];
+$userRole = $_SESSION['role'] ?? '';
+
+$isLoggedIn = isset($_SESSION['user_id'])
+    && in_array($userRole, $allowedRoles, true);
+
+$dashboardLink = '';
+
+if ($isLoggedIn) {
+    if ($userRole === 'admin') {
+        $dashboardLink = '../admin/dashboard.php';
+    } elseif ($userRole === 'mentor') {
+        $dashboardLink = '../mentor/dashboard.php';
+    } elseif ($userRole === 'member') {
+        $dashboardLink = '../members/dashboard.php';
+    }
+}
+
 $resources = [
     [
         'id' => 'identity-in-christ',
@@ -48,6 +66,12 @@ $categories = [
     'purpose' => 'Purpose and Leadership'
 ];
 
+$sectionIds = [
+    'faith' => 'faith-resources',
+    'personal' => 'personal-resources',
+    'relationships' => 'relationship-resources',
+    'purpose' => 'purpose-resources'
+];
 ?>
 
 <!DOCTYPE html>
@@ -149,15 +173,15 @@ $categories = [
 <body>
 
 <!-- NAVIGATION -->
-<nav class="navbar navbar-expand-lg bg-white px-3 px-lg-5 py-3">
+<nav class="navbar navbar-expand-lg site-navbar sticky-top">
     <div class="container">
 
-        <a class="navbar-brand d-flex align-items-center gap-2 fw-bold"
+        <a class="navbar-brand brand-name d-flex align-items-center gap-2"
            href="../index.php">
 
             <img src="../assets/images/logo.png"
                  alt="Foundation Raiser logo"
-                 class="site-logo">
+                 style="width:58px; height:58px; object-fit:contain;">
 
             <span>Foundation Raiser</span>
         </a>
@@ -165,17 +189,17 @@ $categories = [
         <button class="navbar-toggler"
                 type="button"
                 data-bs-toggle="collapse"
-                data-bs-target="#mainNavigation"
-                aria-controls="mainNavigation"
+                data-bs-target="#mainNavbar"
+                aria-controls="mainNavbar"
                 aria-expanded="false"
                 aria-label="Toggle navigation">
 
             <span class="navbar-toggler-icon"></span>
         </button>
 
-        <div class="collapse navbar-collapse" id="mainNavigation">
+        <div class="collapse navbar-collapse" id="mainNavbar">
 
-            <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-3">
+            <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-2">
 
                 <li class="nav-item">
                     <a class="nav-link" href="../index.php">Home</a>
@@ -186,27 +210,52 @@ $categories = [
                 </li>
 
                 <li class="nav-item">
-                    <a class="nav-link" href="mentorship.php">Mentorship</a>
-                </li>
-
-                <li class="nav-item">
                     <a class="nav-link" href="programs.php">Programs</a>
                 </li>
 
                 <li class="nav-item">
-                    <a class="nav-link active" href="resource-library.php">
-                        Resources
-                    </a>
+                    <a class="nav-link" href="mentorship.php">Mentorship</a>
                 </li>
 
                 <li class="nav-item">
-                    <a class="btn btn-brand" href="../register.php">
-                        Join Us
+                    <a class="nav-link active" href="resource-library.php">Resources</a>
+                </li>
+
+                <li class="nav-item">
+                    <a class="nav-link" href="daily-reflections.php">
+                        Daily Reflection
                     </a>
                 </li>
 
-            </ul>
+                <?php if ($isLoggedIn): ?>
 
+                    <li class="nav-item">
+                        <a class="btn btn-brand ms-lg-2"
+                           href="<?php echo escapeLibrary($dashboardLink); ?>">
+                            My Dashboard
+                        </a>
+                    </li>
+
+                    <li class="nav-item">
+                        <a class="nav-link" href="../logout.php">Logout</a>
+                    </li>
+
+                <?php else: ?>
+
+                    <li class="nav-item">
+                        <a class="nav-link" href="../login.php">Login</a>
+                    </li>
+
+                    <li class="nav-item">
+                        <a class="btn btn-brand ms-lg-2"
+                           href="../register.php">
+                            Join Us
+                        </a>
+                    </li>
+
+                <?php endif; ?>
+
+            </ul>
         </div>
     </div>
 </nav>
@@ -381,13 +430,6 @@ $categories = [
                         return $item['category'] === $categoryId;
                     }
                 );
-
-                $sectionIds = [
-                    'faith' => 'faith-resources',
-                    'personal' => 'personal-resources',
-                    'relationships' => 'relationship-resources',
-                    'purpose' => 'purpose-resources'
-                ];
             ?>
 
             <div class="resource-section mb-5"
@@ -435,9 +477,7 @@ $categories = [
 
                                     <a href="<?php echo escapeLibrary($articleUrl); ?>"
                                        class="btn btn-brand">
-
                                         Read Online
-
                                     </a>
 
                                     <?php if ($pdfExists): ?>
@@ -445,9 +485,7 @@ $categories = [
                                         <a href="<?php echo escapeLibrary($pdfUrl); ?>"
                                            class="btn btn-outline-success"
                                            download>
-
                                             Download PDF
-
                                         </a>
 
                                     <?php else: ?>
